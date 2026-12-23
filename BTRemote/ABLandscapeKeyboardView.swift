@@ -170,7 +170,7 @@ private struct LItem {
     var top: String? = nil
     var sub: String? = nil
     var kind: LKeyKind = .white
-    var weight: Double = 1
+    var weight: CGFloat = 1
     var fontSize: CGFloat = 21
     let action: () -> Void
 }
@@ -315,7 +315,7 @@ struct ABLandscapeKeyboard: View {
 
     private func weightedRow(_ items: [LItem], rowH: CGFloat, gap: CGFloat) -> some View {
         GeometryReader { g in
-            let total = items.reduce(0.0) { $0 + $1.weight }
+            let total = items.reduce(CGFloat(0)) { $0 + $1.weight }
             let unit = total > 0 ? (g.size.width - gap * CGFloat(items.count - 1)) / total : 0
             HStack(spacing: gap) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
