@@ -1,0 +1,28 @@
+name: Build AirBoard IPA for TrollStore
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install xcodegen and ldid
+        run: brew install xcodegen ldid
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Build AirBoard.ipa
+        run: bash build_trollstore.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirBoard-IPA
+          path: AirBoard.ipa
+          if-no-files-found: error

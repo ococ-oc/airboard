@@ -1,0 +1,1096 @@
+import BTHIDKit
+import SwiftUI
+#if os(iOS)
+    import UIKit
+#endif
+
+// MARK: - 主题（按 AirBoard 浅绿面板配色）
+
+enum ABTheme {
+    static let bg = Color(red: 0.914, green: 0.969, blue: 0.906)
+    static let ink = Color(red: 0.067, green: 0.180, blue: 0.090)
+    static let inkSoft = Color(red: 0.294, green: 0.369, blue: 0.298)
+    static let green = Color(red: 0.055, green: 0.420, blue: 0.180)
+    static let greenTap = Color(red: 0.835, green: 0.935, blue: 0.800)
+    static let keyWhite = Color.white
+    static let keyGray = Color(red: 0.863, green: 0.898, blue: 0.839)
+    static let keyStroke = Color(red: 0.769, green: 0.831, blue: 0.745)
+    static let border = Color(red: 0.055, green: 0.420, blue: 0.180)
+    static let muted = Color(red: 0.865, green: 0.930, blue: 0.850)
+    static let danger = Color(red: 0.710, green: 0.145, blue: 0.115)
+    static let tabActive = Color(red: 0.835, green: 0.935, blue: 0.800)
+}
+
+enum ABPanel: String, CaseIterable, Identifiable {
+    case keyboard, trackpad, presentation, media, numpad
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .keyboard: return "键盘"
+        case .trackpad: return "触摸板"
+        case .presentation: return "演示"
+        case .media: return "媒体"
+        case .numpad: return "数字键盘"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .keyboard: return "keyboard"
+        case .trackpad: return "hand.point.up.left"
+        case .presentation: return "square.and.arrow.up"
+        case .media: return "play.circle"
+        case .numpad: return "circle.grid.3x3.fill"
+        }
+    }
+
+    /// 用点阵表现数字键盘九宫格，贴近截图
+    var usesDotsIcon: Bool { self == .numpad }
+}
+
+// MARK: - 根视图
+
+struct AirBoardPanelView: View {
+    @Environment(\.hid) private var hid
+    @EnvironmentObject private var lowEnergy: HIDPeripheral
+    @EnvironmentObject private var central: HIDCentral
+    @EnvironmentObject private var deviceNames: DeviceNameStore
+    @State private var panel: ABPanel = .keyboard
+    @State private var showSettings = false
+    @State private var showSystemKeyboard = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            Group {
+                switch panel {
+                case .keyboard:
+                    ABKeyboardPanel(showSystemKeyboard: $showSystemKeyboard,
+                                    showSettings: $showSettings)
+                case .trackpad:
+                    ABTrackpadPanel()
+                case .presentation:
+                    ABPresentationPanel()
+                case .media:
+                    ABMediaPanel()
+                case .numpad:
+                    ABNumpadPanel(showSettings: $showSettings)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            bottomBar
+        }
+        .background(ABTheme.bg.ignoresSafeArea())
+        .sheet(isPresented: $showSettings) {
+            ABSettingsSheet()
+        }
+        .sheet(isPresented: $showSystemKeyboard) {
+            ABSystemKeyboardSheet()
+        }
+    }
+
+    private var bluetoothLabel: String {
+        if let name = deviceNames.connectedDisplayName(
+            connected: lowEnergy.connectedCentrals,
+            inactive: lowEnergy.inactiveCentrals,
+            discovered: central.discovered
+        ) {
+            return name
+        }
+        return lowEnergy.localName
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "bluetooth")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(ABTheme.green)
+                Text(bluetoothLabel)
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundColor(ABTheme.ink)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if panel == .keyboard {
+                Button {
+                    showSystemKeyboard = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "keyboard")
+                            .font(.system(size: 14, weight: .medium))
+                        Text("系统键盘")
+                            .font(.system(size: 15, weight: .medium))
+                    }
+                    .foregroundColor(ABTheme.ink)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(ABTheme.bg)
+                    .overlay(
+                        Capsule().stroke(ABTheme.keyStroke, lineWidth: 1.4)
+                    )
+                }
+                .buttonStyle(.plain)
+                Spacer(minLength: 4)
+            }
+            Button {
+                showSettings = true
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 26))
+                    .foregroundColor(ABTheme.ink)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 0) {
+            ForEach(ABPanel.allCases) { item in
+                Button {
+                    panel = item
+                    Haptics.tap()
+                } label: {
+                    VStack(spacing: 5) {
+                        if item.usesDotsIcon {
+                            dotsIcon
+                                .frame(width: 24, height: 24)
+                        } else {
+                            Image(systemName: item.icon)
+                                .font(.system(size: 22, weight: .medium))
+                        }
+                        Text(item.title)
+                            .font(.system(size: 13, weight: .medium))
+                    }
+                    .foregroundColor(ABTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 66)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16)
+                            .fill(panel == item ? ABTheme.tabActive : Color.clear)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
+        .padding(.bottom, 14)
+    }
+
+    private var dotsIcon: some View {
+        VStack(spacing: 3) {
+            ForEach(0..<3) { _ in
+                HStack(spacing: 3) {
+                    ForEach(0..<3) { _ in
+                        Circle().fill(ABTheme.ink).frame(width: 3.6, height: 3.6)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 通用键帽
+
+private struct ABKey: View {
+    let label: String
+    var sub: String? = nil
+    var kind: ABKeyKind = .white
+    var flex: Double = 1
+    var fontSize: CGFloat = 22
+    var action: () -> Void
+
+    enum ABKeyKind {
+        case white, gray, green, plain
+    }
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if kind != .plain {
+                    RoundedRectangle(cornerRadius: 13)
+                        .fill(fill)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13)
+                                .stroke(ABTheme.keyStroke, lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
+                }
+                if let sub = sub {
+                    VStack(spacing: 0) {
+                        Text(sub)
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundColor(ABTheme.inkSoft)
+                        Text(label)
+                            .font(.system(size: fontSize, weight: .regular))
+                            .foregroundColor(foreground)
+                    }
+                } else {
+                    Text(label)
+                        .font(.system(size: fontSize, weight: .regular))
+                        .foregroundColor(foreground)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 0)
+            .aspectRatio(0.78, contentMode: .fit)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .layoutPriority(flex)
+    }
+
+    private var fill: Color {
+        switch kind {
+        case .white: return ABTheme.keyWhite
+        case .gray: return ABTheme.keyGray
+        case .green: return ABTheme.green
+        case .plain: return .clear
+        }
+    }
+
+    private var foreground: Color {
+        kind == .green ? .white : ABTheme.ink
+    }
+}
+
+// MARK: - 键盘面板
+
+struct ABKeyboardPanel: View {
+    @Environment(\.hid) private var hid
+    @Binding var showSystemKeyboard: Bool
+    @Binding var showSettings: Bool
+    @State private var symbols = false
+    @State private var sticky: KeyboardModifiers = []
+    @State private var showMore = false
+
+    private let rows: [[String]] = [
+        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+        ["Z", "X", "C", "V", "B", "N", "M"]
+    ]
+    private let numberRow: [(String, String)] = [
+        ("1", "!"), ("2", "@"), ("3", "#"), ("4", "$"), ("5", "%"),
+        ("6", "^"), ("7", "&"), ("8", "*"), ("9", "("), ("0", ")")
+    ]
+    private let symbolRow: [(String, String)] = [
+        ("-", "_"), ("=", "+"), ("[", "{"), ("]", "}"), ("\\", "|"),
+        (";", ":"), ("'", "\""), (",", "<"), (".", ">"), ("/", "?")
+    ]
+
+    var body: some View {
+        VStack(spacing: 12) {
+            touchpadArea
+            keysArea
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
+        .sheet(isPresented: $showMore) { ABMoreSheet(showSettings: $showSettings) }
+    }
+
+    private var touchpadArea: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 30)
+                .fill(ABTheme.bg)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 30)
+                        .stroke(ABTheme.border, lineWidth: 1.5)
+                )
+            ABTouchSurface(
+                onMove: { dx, dy in
+                    hid.move(dx: HIDInput.clamp(dx * 1.4), dy: HIDInput.clamp(dy * 1.4))
+                },
+                onTap: { hid.click(.left) },
+                onRightTap: { hid.click(.right) },
+                onScroll: { dy in
+                    hid.scroll(HIDInput.clamp(dy * 1.2))
+                }
+            )
+            VStack(spacing: 6) {
+                Text("单指滑动移动 · 轻点单击")
+                    .font(.system(size: 19))
+                    .foregroundColor(ABTheme.inkSoft)
+                Text("双指轻点右键 · 双指滑动滚动")
+                    .font(.system(size: 19))
+                    .foregroundColor(ABTheme.inkSoft)
+            }
+            .allowsHitTesting(false)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var keysArea: some View {
+        VStack(spacing: 7) {
+            // 功能行：Esc Tab Ctrl Alt Win Fn More
+            HStack(spacing: 6) {
+                ABKey(label: "Esc", fontSize: 19) { tap(.escape) }
+                ABKey(label: "Tab", fontSize: 19) { tap(.tab) }
+                modKey("Ctrl", mod: .leftCtrl)
+                modKey("Alt", mod: .leftAlt)
+                modKey("Win", mod: .leftGUI)
+                ABKey(label: "Fn", kind: .gray, fontSize: 19) { Haptics.tap() }
+                ABKey(label: "More", kind: .gray, fontSize: 19) { showMore = true }
+            }
+            // 数字 / 符号行
+            if symbols {
+                keyRow(numberRow)
+                keyRow(symbolRow)
+            } else {
+                keyRow(rows[0])
+                HStack(spacing: 6) {
+                    Spacer(minLength: 0).frame(maxWidth: .infinity)
+                    letterRow(rows[1])
+                    Spacer(minLength: 0).frame(maxWidth: .infinity)
+                }
+                HStack(spacing: 6) {
+                    modKey("Shift", mod: .leftShift, flex: 1.5)
+                    letterRow(rows[2])
+                    ABKey(label: "⌫", fontSize: 21) { tap(.backspace) }
+                        .frame(maxWidth: .infinity)
+                        .layoutPriority(1.5)
+                }
+            }
+            // 底行
+            HStack(spacing: 6) {
+                ABKey(label: symbols ? "ABC" : "123", kind: .gray, fontSize: 19) {
+                    symbols.toggle()
+                    Haptics.tap()
+                }
+                .layoutPriority(1.4)
+                ABKey(label: ",", fontSize: 21) { sendChar(",") }
+                ABKey(label: "Space", fontSize: 21) { tap(.space) }
+                    .layoutPriority(5)
+                ABKey(label: ".", fontSize: 21) { sendChar(".") }
+                ABKey(label: "Return", kind: .green, fontSize: 19) { tap(.return) }
+                    .layoutPriority(1.5)
+            }
+        }
+    }
+
+    private func keyRow(_ chars: [String]) -> some View {
+        HStack(spacing: 6) {
+            ForEach(chars, id: \.self) { c in
+                ABKey(label: c, fontSize: 22) { sendChar(c) }
+            }
+        }
+    }
+
+    private func letterRow(_ chars: [String]) -> some View {
+        ForEach(chars, id: \.self) { c in
+            ABKey(label: c, fontSize: 22) { sendChar(c) }
+        }
+    }
+
+    private func keyRow(_ pairs: [(String, String)]) -> some View {
+        HStack(spacing: 6) {
+            ForEach(pairs, id: \.0) { pair in
+                ABKey(label: pair.0, sub: symbols ? nil : pair.1, fontSize: 19) {
+                    let upper = sticky.contains(.leftShift) || sticky.contains(.rightShift)
+                    sendChar(upper ? pair.1 : pair.0)
+                    clearSticky()
+                }
+            }
+        }
+    }
+
+    private func modKey(_ title: String, mod: KeyboardModifiers, flex: Double = 1) -> some View {
+        let active = sticky.contains(mod)
+        return AnyView(
+            ABKey(label: title, kind: active ? .green : .gray, flex: flex, fontSize: 19) {
+                if sticky.contains(mod) {
+                    sticky.remove(mod)
+                } else {
+                    sticky.insert(mod)
+                }
+                Haptics.tap()
+            }
+        )
+    }
+
+    private func tap(_ key: Keycode) {
+        hid.tap(key, modifiers: sticky)
+        clearSticky()
+        Haptics.tap()
+    }
+
+    private func sendChar(_ c: String) {
+        let shift = sticky.contains(.leftShift) || sticky.contains(.rightShift)
+        let mods = shift ? sticky.subtracting(.leftShift).union(.leftShift) : sticky
+        if let first = c.lowercased().first {
+            switch first {
+            case "a"..."z":
+                let code = Keycode(rawValue: 0x04 + UInt8(first.asciiValue! - 97))!
+                hid.tap(code, modifiers: mods.union(shift ? .leftShift : []))
+                clearSticky()
+                Haptics.tap()
+                return
+            default: break
+            }
+        }
+        hid.typeWord(c)
+        clearSticky()
+        Haptics.tap()
+    }
+
+    private func clearSticky() {
+        sticky = []
+    }
+}
+
+// MARK: - 触摸板面板
+
+struct ABTrackpadPanel: View {
+    @Environment(\.hid) private var hid
+    @State private var showButtons = true
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 30)
+                .fill(LinearGradient(colors: [ABTheme.bg, ABTheme.muted, ABTheme.bg],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 30)
+                        .stroke(ABTheme.border, lineWidth: 1.5)
+                )
+            ABTouchSurface(
+                onMove: { dx, dy in
+                    hid.move(dx: HIDInput.clamp(dx * 1.5), dy: HIDInput.clamp(dy * 1.5))
+                },
+                onTap: { hid.click(.left) },
+                onRightTap: { hid.click(.right) },
+                onScroll: { dy in
+                    hid.scroll(HIDInput.clamp(dy * 1.2))
+                }
+            )
+            if showButtons {
+                HStack(spacing: 12) {
+                    Button {
+                        hid.click(.left)
+                        Haptics.tap()
+                    } label: {
+                        Text("左键")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundColor(ABTheme.ink)
+                            .frame(maxWidth: .infinity, minHeight: 62)
+                            .background(ABTheme.keyWhite)
+                            .clipShape(RoundedRectangle(cornerRadius: 28))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 28)
+                                    .stroke(ABTheme.keyStroke, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        hid.click(.right)
+                        Haptics.tap()
+                    } label: {
+                        Text("右键")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundColor(ABTheme.ink)
+                            .frame(maxWidth: .infinity, minHeight: 62)
+                            .background(ABTheme.keyWhite)
+                            .clipShape(RoundedRectangle(cornerRadius: 28))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 28)
+                                    .stroke(ABTheme.keyStroke, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 18)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 4)
+    }
+}
+
+// MARK: - 演示面板
+
+struct ABPresentationPanel: View {
+    @Environment(\.hid) private var hid
+    @State private var page = 1
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("Mac 和 Windows 上的 PowerPoint 预设快捷键。")
+                .font(.system(size: 17))
+                .foregroundColor(ABTheme.inkSoft)
+                .padding(.top, 6)
+                .padding(.bottom, 36)
+
+            HStack(alignment: .bottom) {
+                Spacer()
+                VStack(spacing: 12) {
+                    Button {
+                        hid.tapRaw(0x4B) // PageUp
+                        page = max(1, page - 1)
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 24, weight: .medium))
+                            .foregroundColor(ABTheme.ink)
+                            .frame(width: 92, height: 92)
+                            .background(ABTheme.greenTap)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    Text("上一页").font(.system(size: 20)).foregroundColor(ABTheme.ink)
+                }
+                Spacer(minLength: 14)
+                VStack(spacing: 12) {
+                    Button {
+                        hid.tapRaw(0x4E) // PageDown
+                        page += 1
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 38, weight: .medium))
+                            .foregroundColor(.white)
+                            .frame(width: 150, height: 150)
+                            .background(ABTheme.green)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    Text("下一页").font(.system(size: 20)).foregroundColor(ABTheme.ink)
+                }
+                Spacer()
+            }
+            .padding(.bottom, 44)
+
+            HStack(spacing: 12) {
+                actionButton("开始", icon: "play.rectangle", color: ABTheme.greenTap) {
+                    hid.tap(.f5)
+                }
+                actionButton("黑屏", icon: "rectangle.slash", color: ABTheme.greenTap) {
+                    hid.tap(.b)
+                }
+                actionButton("结束", icon: "stop.fill", color: ABTheme.danger, iconColor: .white) {
+                    hid.tap(.escape)
+                }
+            }
+            .padding(.bottom, 36)
+
+            VStack(spacing: 12) {
+                Button {
+                    hid.tapRaw(0x4A) // Home
+                    page = 1
+                } label: {
+                    Image(systemName: "chevron.left.to.line")
+                        .font(.system(size: 30, weight: .medium))
+                        .foregroundColor(ABTheme.ink)
+                        .frame(maxWidth: 215, minHeight: 72)
+                        .background(ABTheme.greenTap)
+                        .clipShape(RoundedRectangle(cornerRadius: 22))
+                }
+                .buttonStyle(.plain)
+                Text("第一页").font(.system(size: 20)).foregroundColor(ABTheme.ink)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func actionButton(_ title: String, icon: String, color: Color,
+                              iconColor: Color = ABTheme.ink, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 10) {
+            Button(action: action) {
+                Image(systemName: icon)
+                    .font(.system(size: 30, weight: .medium))
+                    .foregroundColor(iconColor)
+                    .frame(maxWidth: .infinity, minHeight: 74)
+                    .background(color)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+            }
+            .buttonStyle(.plain)
+            Text(title).font(.system(size: 20)).foregroundColor(ABTheme.ink)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - 媒体面板
+
+struct ABMediaPanel: View {
+    @Environment(\.hid) private var hid
+    @State private var subTab = 0
+    private let tabs = ["媒体遥控", "阅读翻页", "视频滚动"]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // 子标签
+            HStack(spacing: 0) {
+                ForEach(0..<tabs.count, id: \.self) { i in
+                    Button {
+                        subTab = i
+                    } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: i == 0 ? "play.circle" : (i == 1 ? "book.open" : "hand.draw"))
+                                .font(.system(size: 24))
+                            Text(tabs[i]).font(.system(size: 18))
+                        }
+                        .foregroundColor(ABTheme.ink)
+                        .frame(maxWidth: .infinity, minHeight: 74)
+                        .background(subTab == i ? ABTheme.keyWhite : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(6)
+            .background(ABTheme.muted)
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .padding(.horizontal, 14)
+            .padding(.top, 4)
+
+            Spacer(minLength: 20)
+
+            if subTab == 0 {
+                mediaRemote
+            } else if subTab == 1 {
+                readingPager
+            } else {
+                videoScroll
+            }
+            Spacer()
+        }
+    }
+
+    private var mediaRemote: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .bottom) {
+                Spacer()
+                roundButton("上一曲", icon: "backward.end.fill", size: 100, color: ABTheme.greenTap) {
+                    hid.tap(consumer: .scanPrev)
+                }
+                Spacer(minLength: 12)
+                roundButton("播放/暂停", icon: "play.fill", size: 165, color: ABTheme.green, iconColor: .white) {
+                    hid.tap(consumer: .playPause)
+                }
+                Spacer(minLength: 12)
+                roundButton("下一曲", icon: "forward.end.fill", size: 100, color: ABTheme.greenTap) {
+                    hid.tap(consumer: .scanNext)
+                }
+                Spacer()
+            }
+            .padding(.bottom, 46)
+
+            HStack(spacing: 12) {
+                rectButton("降低音量", icon: "speaker.wave.1") { hid.tap(consumer: .volumeDown) }
+                rectButton("静音", icon: "speaker.slash") { hid.tap(consumer: .mute) }
+                rectButton("提高音量", icon: "speaker.wave.2") { hid.tap(consumer: .volumeUp) }
+            }
+            .padding(.bottom, 24)
+        }
+    }
+
+    private var readingPager: some View {
+        VStack(spacing: 34) {
+            HStack(spacing: 22) {
+                rectButton("上一页", icon: "chevron.left") { hid.tap(.leftArrow) }
+                rectButton("下一页", icon: "chevron.right") { hid.tap(.rightArrow) }
+            }
+            HStack(spacing: 22) {
+                rectButton("回到开头", icon: "chevron.left.to.line") { hid.tapRaw(0x4A) }
+                rectButton("全屏阅读", icon: "arrow.up.left.and.arrow.down.right") { hid.tap(.f11) }
+            }
+        }
+        .padding(.horizontal, 18)
+    }
+
+    private var videoScroll: some View {
+        VStack(spacing: 30) {
+            HStack(spacing: 22) {
+                rectButton("向下滚动", icon: "arrow.down") { hid.scroll(-36) }
+                rectButton("向上滚动", icon: "arrow.up") { hid.scroll(36) }
+            }
+            HStack(spacing: 22) {
+                rectButton("播放/暂停", icon: "play.fill") { hid.tap(consumer: .playPause) }
+                rectButton("静音", icon: "speaker.slash") { hid.tap(consumer: .mute) }
+            }
+        }
+        .padding(.horizontal, 18)
+    }
+
+    private func roundButton(_ title: String, icon: String, size: CGFloat, color: Color,
+                             iconColor: Color = ABTheme.ink, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 12) {
+            Button(action: action) {
+                Image(systemName: icon)
+                    .font(.system(size: size * 0.24, weight: .medium))
+                    .foregroundColor(iconColor)
+                    .frame(width: size, height: size)
+                    .background(color)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            Text(title).font(.system(size: 19)).foregroundColor(ABTheme.ink)
+        }
+    }
+
+    private func rectButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 10) {
+            Button(action: action) {
+                Image(systemName: icon)
+                    .font(.system(size: 27, weight: .medium))
+                    .foregroundColor(ABTheme.ink)
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .background(ABTheme.greenTap)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+            }
+            .buttonStyle(.plain)
+            Text(title).font(.system(size: 18)).foregroundColor(ABTheme.ink)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - 数字键盘面板
+
+struct ABNumpadPanel: View {
+    @Environment(\.hid) private var hid
+    @Binding var showSettings: Bool
+    @State private var showMore = false
+
+    private let gap: CGFloat = 7
+    private let toolHeight: CGFloat = 56
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = (geo.size.width - gap * 3) / 4
+            let totalH = min(geo.size.height - 24, toolHeight + gap + 5 * (w * 1.05) + 4 * gap)
+            let h = (totalH - toolHeight - gap - 4 * gap) / 5
+            let cols = 4
+
+            ZStack(alignment: .topLeading) {
+                // 工具行
+                toolKey("•••", x: 0, y: 0, w: w, h: toolHeight, plain: true) { showMore = true }
+                toolKey("→|", x: 1, y: 0, w: w, h: toolHeight) { hid.tapRaw(0x4B) }
+                toolKey("⌫", x: 2, y: 0, w: w, h: toolHeight) { hid.tap(.backspace) }
+                toolKey("⚙", x: 3, y: 0, w: w, h: toolHeight, plain: true) { showSettings = true }
+
+                // 数字区（y 从 toolHeight + gap 开始）
+                let base = toolHeight + gap
+                key("Num Lock", raw: 0x53, x: 0, y: base, w: w, h: h, fontSize: 17)
+                key("÷", raw: 0x54, x: 1, y: base, w: w, h: h)
+                key("×", raw: 0x55, x: 2, y: base, w: w, h: h)
+                key("−", raw: 0x56, x: 3, y: base, w: w, h: h)
+
+                key("7", raw: 0x5F, x: 0, y: base + (h + gap), w: w, h: h)
+                key("8", raw: 0x60, x: 1, y: base + (h + gap), w: w, h: h)
+                key("9", raw: 0x61, x: 2, y: base + (h + gap), w: w, h: h)
+                key("+", raw: 0x57, x: 3, y: base + (h + gap), w: w, h: h * 2 + gap)
+
+                key("4", raw: 0x5C, x: 0, y: base + 2 * (h + gap), w: w, h: h)
+                key("5", raw: 0x5D, x: 1, y: base + 2 * (h + gap), w: w, h: h)
+                key("6", raw: 0x5E, x: 2, y: base + 2 * (h + gap), w: w, h: h)
+
+                key("1", raw: 0x59, x: 0, y: base + 3 * (h + gap), w: w, h: h)
+                key("2", raw: 0x5A, x: 1, y: base + 3 * (h + gap), w: w, h: h)
+                key("3", raw: 0x5B, x: 2, y: base + 3 * (h + gap), w: w, h: h)
+                key("↵", raw: 0x58, x: 3, y: base + 3 * (h + gap), w: w, h: h * 2 + gap,
+                    kind: .green, fontSize: 30)
+
+                key("0", raw: 0x62, x: 0, y: base + 4 * (h + gap), w: w * 2 + gap, h: h)
+                key(".", raw: 0x63, x: 2, y: base + 4 * (h + gap), w: w, h: h)
+            }
+            .frame(width: CGFloat(cols) * w + gap * 3, height: totalH)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        }
+        .padding(.horizontal, 12)
+        .sheet(isPresented: $showMore) { ABMoreSheet(showSettings: $showSettings) }
+    }
+
+    private func toolKey(_ label: String, x: Int, y: CGFloat, w: CGFloat, h: CGFloat,
+                         plain: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack {
+                if !plain {
+                    RoundedRectangle(cornerRadius: 13)
+                        .fill(ABTheme.keyWhite)
+                        .overlay(RoundedRectangle(cornerRadius: 13).stroke(ABTheme.keyStroke, lineWidth: 1))
+                        .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
+                }
+                Text(label)
+                    .font(.system(size: 21))
+                    .foregroundColor(plain ? ABTheme.green : ABTheme.ink)
+            }
+            .frame(width: w, height: h)
+        }
+        .buttonStyle(.plain)
+        .position(x: CGFloat(x) * (w + gap) + w / 2, y: y + h / 2)
+    }
+
+    private func key(_ label: String, raw: UInt8, x: Int, y: CGFloat, w: CGFloat, h: CGFloat,
+                     kind: ABKey.ABKeyKind = .white, fontSize: CGFloat = 30) -> some View {
+        Button {
+            hid.tapRaw(raw)
+            Haptics.tap()
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 13)
+                    .fill(kind == .green ? ABTheme.green : ABTheme.keyWhite)
+                    .overlay(RoundedRectangle(cornerRadius: 13).stroke(ABTheme.keyStroke, lineWidth: 1))
+                    .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
+                Text(label)
+                    .font(.system(size: fontSize))
+                    .foregroundColor(kind == .green ? .white : ABTheme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .frame(width: w, height: h)
+        }
+        .buttonStyle(.plain)
+        .position(x: CGFloat(x) * (w + gap) + w / 2, y: y + h / 2)
+    }
+}
+
+// MARK: - 系统键盘 / 更多 / 设置
+
+struct ABSystemKeyboardSheet: View {
+    @Environment(\.hid) private var hid
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var sentLength = 0
+
+    var body: some View {
+        NavigationView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("用 iPhone 系统键盘输入，内容会实时发送到已配对的 iPad（仅支持英文、数字与符号）。")
+                    .font(.system(size: 14))
+                    .foregroundColor(ABTheme.inkSoft)
+                TextField("在这里输入…", text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                    #endif
+                Spacer()
+            }
+            .padding()
+            .background(ABTheme.bg)
+            .navigationTitle("系统键盘")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .onChange(of: text) { newValue in
+            if newValue.count > sentLength {
+                let added = String(newValue.dropFirst(sentLength))
+                for ch in added { hid.type(ch) }
+            }
+            sentLength = newValue.count
+        }
+    }
+}
+
+struct ABMoreSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var showSettings: Bool
+
+    var body: some View {
+        NavigationView {
+            List {
+                Button {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { showSettings = true }
+                } label: {
+                    Label("自定义快捷键与文本片段", systemImage: "command.square")
+                }
+                Button {
+                    dismiss()
+                } label: {
+                    Label("关闭", systemImage: "xmark.circle")
+                }
+            }
+            .navigationTitle("更多")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+struct ABSettingsSheet: View {
+    @EnvironmentObject private var deviceNames: DeviceNameStore
+    @State private var deviceLabel: String = ""
+    @State private var showCustomize = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("已连接设备名称")
+                        .font(.headline)
+                    TextField("自动识别（推荐留空）", text: $deviceLabel)
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                    Text("填写被控 iPad 的蓝牙名称；留空则自动读取已连接设备名或设备别名。")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                .padding(14)
+                .background(Color(.secondarySystemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                Button {
+                    showCustomize = true
+                } label: {
+                    HStack {
+                        Image(systemName: "slider.horizontal.3")
+                        Text("自定义快捷键与文本片段")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                    }
+                    .font(.body)
+                    .padding(14)
+                    .background(Color(.secondarySystemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+            }
+            .padding()
+            .navigationTitle("设置")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .sheet(isPresented: $showCustomize) { CustomizeView() }
+        .onAppear { deviceLabel = deviceNames.displayOverride }
+        .onChange(of: deviceLabel) { deviceNames.setDisplayOverride($0) }
+    }
+}
+
+// MARK: - 通用工具
+
+private extension HIDInput {
+    func tapRaw(_ raw: UInt8, modifiers: KeyboardModifiers = []) {
+        guard let key = Keycode(rawValue: raw) else { return }
+        tap(key, modifiers: modifiers)
+    }
+}
+
+// MARK: - 触摸板手势视图
+
+#if os(iOS)
+private struct ABTouchSurface: UIViewRepresentable {
+    var onMove: (CGFloat, CGFloat) -> Void
+    var onTap: () -> Void
+    var onRightTap: () -> Void
+    var onScroll: (CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onMove: onMove, onTap: onTap, onRightTap: onRightTap, onScroll: onScroll)
+    }
+
+    func makeUIView(context: Context) -> SurfaceView {
+        let view = SurfaceView()
+        view.coordinator = context.coordinator
+        view.backgroundColor = .clear
+        view.isMultipleTouchEnabled = true
+        return view
+    }
+
+    func updateUIView(_ uiView: SurfaceView, context: Context) {
+        uiView.coordinator = context.coordinator
+    }
+
+    final class Coordinator {
+        let onMove: (CGFloat, CGFloat) -> Void
+        let onTap: () -> Void
+        let onRightTap: () -> Void
+        let onScroll: (CGFloat) -> Void
+        var last: [ObjectIdentifier: CGPoint] = [:]
+        var moved = false
+        var maxTouches = 1
+
+        init(onMove: @escaping (CGFloat, CGFloat) -> Void,
+             onTap: @escaping () -> Void,
+             onRightTap: @escaping () -> Void,
+             onScroll: @escaping (CGFloat) -> Void) {
+            self.onMove = onMove
+            self.onTap = onTap
+            self.onRightTap = onRightTap
+            self.onScroll = onScroll
+        }
+    }
+
+    final class SurfaceView: UIView {
+        var coordinator: Coordinator!
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            for t in touches {
+                coordinator.last[ObjectIdentifier(t)] = t.location(in: self)
+            }
+            coordinator.maxTouches = max(coordinator.maxTouches, touches.count)
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            let fingers = coordinator.last.count
+            for t in touches {
+                let id = ObjectIdentifier(t)
+                let cur = t.location(in: self)
+                let prev = coordinator.last[id] ?? cur
+                let dx = cur.x - prev.x
+                let dy = cur.y - prev.y
+                if abs(dx) + abs(dy) > 1 { coordinator.moved = true }
+                if fingers >= 2 {
+                    coordinator.onScroll(dy)
+                } else {
+                    coordinator.onMove(dx, dy)
+                }
+                coordinator.last[id] = cur
+            }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            let endingCount = touches.count
+            let totalBefore = coordinator.last.count
+            let wasTap = !coordinator.moved && totalBefore == endingCount
+            for t in touches {
+                coordinator.last.removeValue(forKey: ObjectIdentifier(t))
+            }
+            if wasTap {
+                if coordinator.maxTouches >= 2 { coordinator.onRightTap() }
+                else { coordinator.onTap() }
+                Haptics.tap()
+            }
+            if coordinator.last.isEmpty {
+                coordinator.moved = false
+                coordinator.maxTouches = 1
+            }
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            for t in touches { coordinator.last.removeValue(forKey: ObjectIdentifier(t)) }
+            if coordinator.last.isEmpty {
+                coordinator.moved = false
+                coordinator.maxTouches = 1
+            }
+        }
+    }
+}
+#else
+private struct ABTouchSurface: View {
+    var onMove: (CGFloat, CGFloat) -> Void
+    var onTap: () -> Void
+    var onRightTap: () -> Void
+    var onScroll: (CGFloat) -> Void
+    var body: some View { Color.clear }
+}
+#endif
