@@ -271,7 +271,7 @@ struct AirBoardKeyboardView: View {
 
     private var aRow: [KeyDef] {
         [
-            KeyDef("⇪", role: .capsLock, weight: 1.75),
+            KeyDef("⇪", weight: 1.75, role: .capsLock),
             KeyDef("A", char: "a"), KeyDef("S", char: "s"), KeyDef("D", char: "d"),
             KeyDef("F", char: "f"), KeyDef("G", char: "g"), KeyDef("H", char: "h"),
             KeyDef("J", char: "j"), KeyDef("K", char: "k"), KeyDef("L", char: "l"),
@@ -282,13 +282,13 @@ struct AirBoardKeyboardView: View {
 
     private var zRow: [KeyDef] {
         [
-            KeyDef("⇧", role: .shift, weight: 2.25),
+            KeyDef("⇧", weight: 2.25, role: .shift),
             KeyDef("Z", char: "z"), KeyDef("X", char: "x"), KeyDef("C", char: "c"),
             KeyDef("V", char: "v"), KeyDef("B", char: "b"), KeyDef("N", char: "n"),
             KeyDef("M", char: "m"),
             KeyDef(",", top: "<", char: ","), KeyDef(".", top: ">", char: "."),
             KeyDef("/", top: "?", char: "/"),
-            KeyDef("⇧", role: .shift, weight: 2.75)
+            KeyDef("⇧", weight: 2.75, role: .shift)
         ]
     }
 
@@ -297,25 +297,25 @@ struct AirBoardKeyboardView: View {
             return [
                 KeyDef("fn", code: .f1, weight: 1),
                 KeyDef("≡", code: .f2, weight: 1),
-                KeyDef("ctrl", role: .modifier(.leftCtrl), weight: 1),
-                KeyDef("opt", role: .modifier(.leftAlt), weight: 1),
-                KeyDef("cmd", role: .modifier(.leftGUI), weight: 1.2),
+                KeyDef("ctrl", weight: 1, role: .modifier(.leftCtrl)),
+                KeyDef("opt", weight: 1, role: .modifier(.leftAlt)),
+                KeyDef("cmd", weight: 1.2, role: .modifier(.leftGUI)),
                 KeyDef("space", char: " ", weight: 4.2),
-                KeyDef("cmd", role: .modifier(.rightGUI), weight: 1.2),
-                KeyDef("opt", role: .modifier(.rightAlt), weight: 1),
-                KeyDef("ctrl", role: .modifier(.rightCtrl), weight: 1)
+                KeyDef("cmd", weight: 1.2, role: .modifier(.rightGUI)),
+                KeyDef("opt", weight: 1, role: .modifier(.rightAlt)),
+                KeyDef("ctrl", weight: 1, role: .modifier(.rightCtrl))
             ]
         } else {
             return [
                 KeyDef("fn", code: .f1, weight: 1),
-                KeyDef("Win", role: .modifier(.leftGUI), weight: 1),
-                KeyDef("ctrl", role: .modifier(.leftCtrl), weight: 1),
-                KeyDef("alt", role: .modifier(.leftAlt), weight: 1),
+                KeyDef("Win", weight: 1, role: .modifier(.leftGUI)),
+                KeyDef("ctrl", weight: 1, role: .modifier(.leftCtrl)),
+                KeyDef("alt", weight: 1, role: .modifier(.leftAlt)),
                 KeyDef("space", char: " ", weight: 4.2),
-                KeyDef("alt", role: .modifier(.rightAlt), weight: 1),
-                KeyDef("ctrl", role: .modifier(.rightCtrl), weight: 1),
+                KeyDef("alt", weight: 1, role: .modifier(.rightAlt)),
+                KeyDef("ctrl", weight: 1, role: .modifier(.rightCtrl)),
                 KeyDef("≡", code: .f2, weight: 1),
-                KeyDef("Win", role: .modifier(.rightGUI), weight: 1)
+                KeyDef("Win", weight: 1, role: .modifier(.rightGUI))
             ]
         }
     }

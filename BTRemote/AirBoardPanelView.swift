@@ -433,7 +433,7 @@ struct ABKeyboardPanel: View {
             default: break
             }
         }
-        hid.typeWord(c)
+        hid.type(Character(c))
         clearSticky()
         Haptics.tap()
     }

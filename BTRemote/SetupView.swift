@@ -381,6 +381,7 @@ struct SetupView: View {
     #endif
 }
 
+@MainActor
 private func row(_ title: LocalizedStringKey, _ value: Text) -> some View {
     HStack {
         Text(title)

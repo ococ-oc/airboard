@@ -270,18 +270,20 @@ struct ABLandscapeNumpadPanel: View {
         GeometryReader { geo in
             let totalW = min(geo.size.width * 0.32, 360)
             let colW = (totalW - gap * 3) / 4
-            let toolH = 56
+            let toolH: CGFloat = 56
             let availH = geo.size.height - 30
-            let keyH = min(colW * 1.18, (availH - toolH - gap - gap * 4) / 5)
+            let maxKeyH = (availH - toolH - gap - gap * 4) / 5
+            let keyH = min(colW * 1.18, maxKeyH)
             let numH = toolH + gap + keyH * 5 + gap * 4
+            let pad = numpad(totalW: totalW, colW: colW, keyH: keyH, toolH: toolH)
 
             HStack(spacing: 0) {
-                if !onRight { numpad(totalW: totalW, colW: colW, keyH: keyH, toolH: toolH) }
+                if !onRight { pad }
                 Spacer(minLength: 0)
                 dockHint
                     .frame(maxWidth: .infinity)
                 Spacer(minLength: 0)
-                if onRight { numpad(totalW: totalW, colW: colW, keyH: keyH, toolH: toolH) }
+                if onRight { pad }
             }
             .frame(height: numH)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

@@ -259,7 +259,7 @@ private struct SnippetEditorView: View {
                 Section("标题") {
                     TextField("如：常用回复", text: $item.title)
                 }
-                Section("内容", footer: Text("通过模拟键盘逐字输入，仅支持英文、数字与符号，暂不支持中文。")) {
+                Section(header: Text("内容"), footer: Text("通过模拟键盘逐字输入，仅支持英文、数字与符号，暂不支持中文。")) {
                     TextEditor(text: $item.text)
                         .frame(minHeight: 110)
                     #if os(iOS)

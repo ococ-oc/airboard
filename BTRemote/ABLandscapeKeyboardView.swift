@@ -200,9 +200,9 @@ struct ABLandscapeKeyboard: View {
                 weightedRow(bottomRow, rowH: rowH, gap: gap)
                 HStack(spacing: gap) {
                     Spacer(minLength: 0)
-                    LKey(LItem(label: "←") { tap(.leftArrow) }, width: unit * 1.06, rowH: rowH)
-                    LKey(LItem(label: "↓") { tap(.downArrow) }, width: unit * 1.06, rowH: rowH)
-                    LKey(LItem(label: "→") { tap(.rightArrow) }, width: unit * 1.06, rowH: rowH)
+                    LKey(item: LItem(label: "←") { tap(.leftArrow) }, width: unit * 1.06, rowH: rowH)
+                    LKey(item: LItem(label: "↓") { tap(.downArrow) }, width: unit * 1.06, rowH: rowH)
+                    LKey(item: LItem(label: "→") { tap(.rightArrow) }, width: unit * 1.06, rowH: rowH)
                 }
             }
             .padding(.horizontal, padX)
@@ -319,7 +319,7 @@ struct ABLandscapeKeyboard: View {
             let unit = total > 0 ? (g.size.width - gap * CGFloat(items.count - 1)) / total : 0
             HStack(spacing: gap) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    LKey(item, width: max(0, unit * item.weight), rowH: rowH)
+                    LKey(item: item, width: max(0, unit * item.weight), rowH: rowH)
                 }
             }
         }
@@ -360,7 +360,7 @@ struct ABLandscapeKeyboard: View {
 
     private func sendPair(_ lower: String, _ upper: String) {
         let ch = (caps || isShifted()) ? upper : lower
-        hid.typeWord(ch)
+        hid.type(Character(ch))
         sticky = []
         Haptics.tap()
     }
