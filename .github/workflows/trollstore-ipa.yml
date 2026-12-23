@@ -11,8 +11,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install xcodegen and ldid
-        run: brew install xcodegen ldid
+      - name: Install xcodegen and ldid (prebuilt binaries)
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/bin"
+          ARCH="$(uname -m)"
+          if [ "$ARCH" = "arm64" ]; then
+            LDID_BIN="ldid_macosx_arm64"
+          else
+            LDID_BIN="ldid_macosx_x86_64"
+          fi
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/ldid" \
+            "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$LDID_BIN"
+          chmod +x "$RUNNER_TEMP/bin/xcodegen" "$RUNNER_TEMP/bin/ldid"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          xcodegen --version
+          ldid 2>&1 | head -3 || true
 
       - name: Show Xcode
         run: xcodebuild -version
