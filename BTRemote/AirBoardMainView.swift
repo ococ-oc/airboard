@@ -83,7 +83,7 @@ struct AirBoardMainView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "bolt.fill")
                         .foregroundStyle(AirBoardTheme.accent)
-                    Text("AirBoard")
+                    Text("Airkb")
                         .font(.headline.weight(.bold))
                         .foregroundStyle(.white)
                 }

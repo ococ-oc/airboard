@@ -25,7 +25,7 @@ struct ContentView: View {
                 .tabItem { Label(L10n.Tab.setup, systemImage: "gearshape") }
                 .tag(Tab.setup)
             AirBoardMainView(goToSetup: { tab = .setup })
-                .tabItem { Label("AirBoard", systemImage: "bolt.fill") }
+                .tabItem { Label("Airkb", systemImage: "bolt.fill") }
                 .tag(Tab.remote)
             SettingsView()
                 .tabItem { Label(L10n.Tab.settings, systemImage: "slider.horizontal.3") }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一键生成 TrollStore 可直接安装的 AirBoard.ipa
+# 一键生成 TrollStore 可直接安装的 Airkb.ipa
 # 需要 macOS + Xcode（无需 Apple ID、无需开发者账号、无需 7 天重签）
 set -e
 cd "$(dirname "$0")"
@@ -34,7 +34,7 @@ xcodebuild \
 echo "[5/5] 打包 IPA"
 APP=".build/DerivedData/Build/Products/Release-iphoneos/BTRemote.app"
 BIN="$APP/BTRemote"
-rm -rf .build/Payload AirBoard.ipa
+rm -rf .build/Payload Airkb.ipa
 mkdir -p .build/Payload
 cp -R "$APP" .build/Payload/
 
@@ -45,8 +45,8 @@ else
     codesign --force --sign - ".build/Payload/BTRemote.app"
 fi
 
-(cd .build && /usr/bin/zip -qry ../AirBoard.ipa Payload)
+(cd .build && /usr/bin/zip -qry ../Airkb.ipa Payload)
 
 echo ""
-echo "✅ 已生成 AirBoard.ipa"
+echo "✅ 已生成 Airkb.ipa"
 echo "   把 IPA 传到 iPhone，打开后选择「用 TrollStore 打开」即可永久安装。"

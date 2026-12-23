@@ -84,7 +84,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bluetooth Remote"
+            "value": "Airkb"
           }
         }
       }
@@ -106,7 +106,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "BTRemote"
+            "value": "Airkb"
           }
         }
       }
@@ -117,7 +117,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "BTRemote"
+            "value": "Airkb"
           }
         }
       }
@@ -271,7 +271,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "BT Remote will appear as a keyboard or mouse on the device you pair."
+            "value": "Airkb will appear as a keyboard or mouse on the device you pair."
           }
         }
       }
@@ -282,7 +282,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pair BT Remote"
+            "value": "Pair Airkb"
           }
         }
       }
@@ -546,7 +546,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not capture input. Allow BT Remote in Accessibility and Input Monitoring, then try again."
+            "value": "Could not capture input. Allow Airkb in Accessibility and Input Monitoring, then try again."
           }
         }
       }
