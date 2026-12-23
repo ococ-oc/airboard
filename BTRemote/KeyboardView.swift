@@ -410,7 +410,7 @@ final class KeyTypist: ObservableObject {
     private func drain() async {
         while !queue.isEmpty {
             send?(queue.removeFirst())
-            try? await Task.sleep(nanoseconds: 20_000_000)
+            try? await Task.sleep(nanoseconds: 12_000_000)
         }
         draining = false
     }

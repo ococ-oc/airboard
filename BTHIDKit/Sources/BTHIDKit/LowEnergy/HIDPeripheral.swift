@@ -35,6 +35,8 @@ public final class HIDPeripheral: NSObject, ObservableObject {
     private var hidServiceObj: CBMutableService?
     private var isHIDServiceAllowed = false
     private var isReadyToSendNotification = true
+    /// 0 = boot protocol, 1 = report protocol (HID spec default)
+    private var protocolMode: UInt8 = 0x01
 
     private var charsByReport: [HIDReport: CBMutableCharacteristic] = [:]
     private var bootMouseInputChar: CBMutableCharacteristic?
@@ -48,7 +50,8 @@ public final class HIDPeripheral: NSObject, ObservableObject {
     /// replayed on reads + new subscriptions
     private var cachedReports: [UInt8: Data]
 
-    private var pendingBroadcast: (Data, CBMutableCharacteristic)?
+    /// FIFO queue of input reports; never drop a key-down or key-up notification
+    private var pendingBroadcasts: [(Data, CBMutableCharacteristic)] = []
 
     public init(profile: any HIDProfile) {
         self.profile = profile
@@ -93,7 +96,8 @@ public final class HIDPeripheral: NSObject, ObservableObject {
         isAdvertising = false
         isHIDServiceAdded = false
         isReadyToSendNotification = true
-        pendingBroadcast = nil
+        pendingBroadcasts.removeAll()
+        protocolMode = 0x01
         batteryServiceObj = nil
         deviceInfoServiceObj = nil
         hidServiceObj = nil
@@ -111,9 +115,31 @@ public final class HIDPeripheral: NSObject, ObservableObject {
     }
 
     public func send(_ id: UInt8, _ data: Data) {
-        broadcast(data, reportID: id)
-        if id == identity.boot?.keyboard {
-            bootKeyboardInputChar.map { _ = updateValue(data, for: $0) }
+        cachedReports[id] = data
+        // In Report Protocol Mode hosts read the HID Report characteristic only.
+        // Sending the same keystroke on the Boot characteristic as well makes some
+        // hosts process it twice or lose the key-up, causing stuck / repeated keys.
+        guard let boot = identity.boot else {
+            if let char = charsByReport[HIDReport(id, .input)] {
+                enqueueReport(data, for: char)
+            }
+            return
+        }
+        if protocolMode == 0x00 {
+            switch id {
+            case boot.keyboard:
+                if let char = bootKeyboardInputChar { enqueueReport(data, for: char) }
+            case boot.mouse:
+                if let char = bootMouseInputChar { enqueueReport(data, for: char) }
+            case boot.keyboardLEDs:
+                break
+            default:
+                if let char = charsByReport[HIDReport(id, .input)] {
+                    enqueueReport(data, for: char)
+                }
+            }
+        } else if let char = charsByReport[HIDReport(id, .input)] {
+            enqueueReport(data, for: char)
         }
     }
 
@@ -186,6 +212,12 @@ public final class HIDPeripheral: NSObject, ObservableObject {
         let service = CBMutableService(type: GATT.deviceInformationService, primary: true)
         service.characteristics = [
             CBMutableCharacteristic(
+                type: GATT.appearance,
+                properties: .read,
+                value: Data([0xC1, 0x03]), // HID Keyboard (0x03C1), little-endian
+                permissions: .readable
+            ),
+            CBMutableCharacteristic(
                 type: GATT.manufacturerName,
                 properties: .read,
                 value: Data(identity.manufacturer.utf8),
@@ -231,11 +263,12 @@ public final class HIDPeripheral: NSObject, ObservableObject {
         let service = CBMutableService(type: GATT.hidService, primary: true)
         if let battery { service.includedServices = [battery] }
 
+        // HID Control Point must be Write Without Response per HOGP spec
         let controlPoint = CBMutableCharacteristic(
             type: GATT.hidControlPoint,
-            properties: .read,
+            properties: .writeWithoutResponse,
             value: nil,
-            permissions: .readEncryptionRequired
+            permissions: .writeEncryptionRequired
         )
 
         let protocolMode = CBMutableCharacteristic(
@@ -339,36 +372,27 @@ public final class HIDPeripheral: NSObject, ObservableObject {
     private func broadcast(_ data: Data, reportID: UInt8) {
         cachedReports[reportID] = data
         guard let char = charsByReport[HIDReport(reportID, .input)] else { return }
-        _ = updateValue(data, for: char)
+        enqueueReport(data, for: char)
+    }
+
+    private func enqueueReport(_ data: Data, for char: CBMutableCharacteristic) {
+        pendingBroadcasts.append((data, char))
+        drainPendingBroadcast()
     }
 
     @discardableResult
-    private func updateValue(_ data: Data, for char: CBMutableCharacteristic) -> Bool {
-        guard let pManager else { return false }
+    private func drainPendingBroadcast() -> Bool {
+        guard isReadyToSendNotification, let pManager, !pendingBroadcasts.isEmpty else { return false }
         let recipients = activeRecipients()
         guard !recipients.isEmpty else { return false }
-        if !isReadyToSendNotification {
-            pendingBroadcast = (data, char)
+        let (data, char) = pendingBroadcasts.removeFirst()
+        let accepted = pManager.updateValue(data, for: char, onSubscribedCentrals: recipients)
+        if !accepted {
+            isReadyToSendNotification = false
+            pendingBroadcasts.insert((data, char), at: 0)
             return false
         }
-        let accepted = pManager.updateValue(data, for: char, onSubscribedCentrals: recipients)
-        if !accepted {
-            isReadyToSendNotification = false
-            pendingBroadcast = (data, char)
-        }
-        return accepted
-    }
-
-    private func drainPendingBroadcast() {
-        guard let (data, char) = pendingBroadcast, let pManager else { return }
-        pendingBroadcast = nil
-        let recipients = activeRecipients()
-        guard !recipients.isEmpty else { return }
-        let accepted = pManager.updateValue(data, for: char, onSubscribedCentrals: recipients)
-        if !accepted {
-            isReadyToSendNotification = false
-            pendingBroadcast = (data, char)
-        }
+        return true
     }
 
     private func _trace(_ message: @autoclosure () -> String) {
@@ -467,17 +491,17 @@ extension HIDPeripheral: @preconcurrency CBPeripheralManagerDelegate {
            let cached = cachedReports[report.id],
            let char = charsByReport[report]
         {
-            _ = updateValue(cached, for: char)
+            enqueueReport(cached, for: char)
         } else if characteristic.uuid == GATT.bootMouseInputReport, let bootMouseInputChar,
                   let zero = boot.flatMap({ identity.seedReports[$0.mouse] })
         {
-            _ = updateValue(zero, for: bootMouseInputChar)
+            enqueueReport(zero, for: bootMouseInputChar)
         } else if characteristic.uuid == GATT.bootKeyboardInputReport, let bootKeyboardInputChar,
                   let zero = boot.flatMap({ identity.seedReports[$0.keyboard] })
         {
-            _ = updateValue(zero, for: bootKeyboardInputChar)
+            enqueueReport(zero, for: bootKeyboardInputChar)
         } else if characteristic.uuid == GATT.batteryLevel, let batteryLevelChar {
-            _ = updateValue(Data([batteryLevel]), for: batteryLevelChar)
+            enqueueReport(Data([batteryLevel]), for: batteryLevelChar)
         }
         // CoreBluetooth exposes no central address
         if characteristic.uuid == GATT.report {
@@ -530,9 +554,10 @@ extension HIDPeripheral: @preconcurrency CBPeripheralManagerDelegate {
     private func readValue(forRequest request: CBATTRequest) -> Data? {
         switch request.characteristic.uuid {
         case GATT.batteryLevel: return Data([batteryLevel])
+        case GATT.appearance: return Data([0xC1, 0x03])
         case GATT.hidInformation: return identity.hidInformation
         case GATT.reportMap: return identity.reportMap
-        case GATT.protocolMode: return Data([0x01])
+        case GATT.protocolMode: return Data([protocolMode])
         case GATT.manufacturerName: return Data(identity.manufacturer.utf8)
         case GATT.modelNumber: return Data(identity.model.utf8)
         case GATT.pnpID: return identity.pnp.data
@@ -569,8 +594,13 @@ extension HIDPeripheral: @preconcurrency CBPeripheralManagerDelegate {
             if let report = report(forCharacteristic: request.characteristic), report.type == .output {
                 profile.output(report.id, value)
             }
-        case GATT.protocolMode, GATT.hidControlPoint:
-            break
+        case GATT.protocolMode:
+            if let mode = value.first {
+                protocolMode = mode == 0x00 ? 0x00 : 0x01
+            }
+        case GATT.hidControlPoint:
+            // 0x01 = Suspend, 0x02 = Exit Boot Mode
+            if value.first == 0x02 { protocolMode = 0x01 }
         default:
             break
         }

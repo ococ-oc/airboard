@@ -110,13 +110,53 @@ extension HIDInput {
     @MainActor
     private static func _lowEnergy(_ lowEnergy: HIDPeripheral, _ central: HIDCentral) -> HIDInput {
         HIDInput(
-            send: { lowEnergy.send($0, $1) },
+            send: HIDReportPacer.paced { lowEnergy.send($0, $1) },
             updateBattery: { lowEnergy.updateBatteryLevel($0) },
             isActive: lowEnergy.isHIDServiceAdded,
             isConnected: lowEnergy.connectedCentrals.contains { !lowEnergy.inactiveCentrals.contains($0) } || !central.connected.isEmpty,
             activeError: lowEnergy.lastError ?? central.lastError,
             batteryLevel: lowEnergy.batteryLevel
         )
+    }
+}
+
+/// Paces HID reports so key-down and key-up never land in the same BLE
+/// connection interval (which makes hosts drop the release and auto-repeat).
+@MainActor
+private final class HIDReportPacer {
+    private let rawSend: (UInt8, Data) -> Void
+    private var queue: [(UInt8, Data)] = []
+    private var draining = false
+    private let gap: UInt64 = 28_000_000 // 28 ms
+
+    init(rawSend: @escaping (UInt8, Data) -> Void) {
+        self.rawSend = rawSend
+    }
+
+    static func paced(_ rawSend: @escaping (UInt8, Data) -> Void) -> (UInt8, Data) -> Void {
+        let pacer = HIDReportPacer(rawSend: rawSend)
+        return { pacer.enqueue(id: $0, data: $1) }
+    }
+
+    func enqueue(id: UInt8, data: Data) {
+        // Raw pointer motion is continuous: send immediately, never queue up lag.
+        if id == ReportID.mouse.rawValue, data.count == 4, data[0] == 0, data[3] == 0 {
+            rawSend(id, data)
+            return
+        }
+        queue.append((id, data))
+        guard !draining else { return }
+        draining = true
+        Task { await drain() }
+    }
+
+    private func drain() async {
+        while !queue.isEmpty {
+            let (id, data) = queue.removeFirst()
+            rawSend(id, data)
+            try? await Task.sleep(nanoseconds: gap)
+        }
+        draining = false
     }
 }
 

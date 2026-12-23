@@ -203,47 +203,66 @@ private struct ABKey: View {
     var kind: ABKeyKind = .white
     var flex: Double = 1
     var fontSize: CGFloat = 22
-    var action: () -> Void
+    var repeats: Bool = false
+    var onPress: () -> Void
+
+    @State private var pressed = false
+    @StateObject private var repeater = ABKeyRepeater()
 
     enum ABKeyKind {
         case white, gray, green, plain
     }
 
     var body: some View {
-        Button(action: action) {
-            ZStack {
-                if kind != .plain {
-                    RoundedRectangle(cornerRadius: 13)
-                        .fill(fill)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 13)
-                                .stroke(ABTheme.keyStroke, lineWidth: 1)
-                        )
-                        .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
-                }
-                if let sub = sub {
-                    VStack(spacing: 0) {
-                        Text(sub)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(ABTheme.inkSoft)
-                        Text(label)
-                            .font(.system(size: fontSize, weight: .regular))
-                            .foregroundColor(foreground)
-                    }
-                } else {
+        ZStack {
+            if kind != .plain {
+                RoundedRectangle(cornerRadius: 13)
+                    .fill(pressed ? ABTheme.greenTap : fill)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13)
+                            .stroke(ABTheme.keyStroke, lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
+            }
+            if let sub = sub {
+                VStack(spacing: 0) {
+                    Text(sub)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(ABTheme.inkSoft)
                     Text(label)
                         .font(.system(size: fontSize, weight: .regular))
                         .foregroundColor(foreground)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
                 }
+            } else {
+                Text(label)
+                    .font(.system(size: fontSize, weight: .regular))
+                    .foregroundColor(foreground)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
-            .frame(maxWidth: .infinity, minHeight: 0)
-            .aspectRatio(0.78, contentMode: .fit)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, minHeight: 0)
+        .aspectRatio(0.74, contentMode: .fit)
+        .contentShape(Rectangle())
+        // Fire on touch-down (not touch-up) for snappy response, plus key repeat.
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !pressed {
+                        pressed = true
+                        Haptics.tap()
+                        onPress()
+                        if repeats { repeater.start(fire: onPress) }
+                    }
+                }
+                .onEnded { _ in
+                    pressed = false
+                    repeater.stop()
+                }
+        )
         .frame(maxWidth: .infinity)
         .layoutPriority(flex)
+        .onDisappear { repeater.stop() }
     }
 
     private var fill: Color {
@@ -260,15 +279,43 @@ private struct ABKey: View {
     }
 }
 
+@MainActor
+private final class ABKeyRepeater: ObservableObject {
+    private var task: Task<Void, Never>?
+
+    func start(fire: @escaping @MainActor () -> Void) {
+        stop()
+        task = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 480_000_000)
+            while !Task.isCancelled {
+                fire()
+                try? await Task.sleep(nanoseconds: 95_000_000)
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+}
+
 // MARK: - 键盘面板
 
 struct ABKeyboardPanel: View {
     @Environment(\.hid) private var hid
+    @EnvironmentObject private var store: AirBoardStore
     @Binding var showSystemKeyboard: Bool
     @Binding var showSettings: Bool
     @State private var symbols = false
     @State private var sticky: KeyboardModifiers = []
+    @State private var capsLock = false
+    @State private var lastShiftTap: Date = .distantPast
     @State private var showMore = false
+    @AppStorage(AppSettings.touchpadSensitivityKey) private var pointerSensitivity = AppSettings.defaultPointerSensitivity
+    @AppStorage(AppSettings.scrollSensitivityKey) private var scrollSensitivity = AppSettings.defaultScrollSensitivity
+
+    private var isMac: Bool { store.layout == .mac }
 
     private let rows: [[String]] = [
         ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
@@ -280,12 +327,15 @@ struct ABKeyboardPanel: View {
         ("6", "^"), ("7", "&"), ("8", "*"), ("9", "("), ("0", ")")
     ]
     private let symbolRow: [(String, String)] = [
-        ("-", "_"), ("=", "+"), ("[", "{"), ("]", "}"), ("\\", "|"),
-        (";", ":"), ("'", "\""), (",", "<"), (".", ">"), ("/", "?")
+        ("-", "_"), ("=", "+"), ("[", "{"), ("]", "}"),
+        ("\\", "|"), (";", ":"), ("'", "\""), ("`", "~")
+    ]
+    private let punctRow: [(String, String)] = [
+        (",", "<"), (".", ">"), ("/", "?")
     ]
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             touchpadArea
             keysArea
         }
@@ -304,12 +354,13 @@ struct ABKeyboardPanel: View {
                 )
             ABTouchSurface(
                 onMove: { dx, dy in
-                    hid.move(dx: HIDInput.clamp(dx * 1.4), dy: HIDInput.clamp(dy * 1.4))
+                    let k = 0.4 + pointerSensitivity * 0.2
+                    hid.move(dx: HIDInput.clamp(dx * k), dy: HIDInput.clamp(dy * k))
                 },
                 onTap: { hid.click(.left) },
                 onRightTap: { hid.click(.right) },
                 onScroll: { dy in
-                    hid.scroll(HIDInput.clamp(dy * 1.2))
+                    hid.scroll(HIDInput.clamp(dy * (0.4 + scrollSensitivity * 0.8)))
                 }
             )
             VStack(spacing: 6) {
@@ -327,115 +378,174 @@ struct ABKeyboardPanel: View {
 
     private var keysArea: some View {
         VStack(spacing: 7) {
-            // 功能行：Esc Tab Ctrl Alt Win Fn More
+            // 功能行：Mac / Win 两套修饰键
             HStack(spacing: 6) {
-                ABKey(label: "Esc", fontSize: 19) { tap(.escape) }
-                ABKey(label: "Tab", fontSize: 19) { tap(.tab) }
-                modKey("Ctrl", mod: .leftCtrl)
-                modKey("Alt", mod: .leftAlt)
-                modKey("Win", mod: .leftGUI)
-                ABKey(label: "Fn", kind: .gray, fontSize: 19) { Haptics.tap() }
-                ABKey(label: "More", kind: .gray, fontSize: 19) { showMore = true }
+                ABKey(label: "Esc", fontSize: 19, onPress: { tap(.escape) })
+                ABKey(label: "Tab", fontSize: 19, onPress: { tap(.tab) })
+                modKey(isMac ? "⌃" : "Ctrl", mod: .leftCtrl)
+                modKey(isMac ? "⌥" : "Alt", mod: .leftAlt)
+                modKey(isMac ? "⌘" : "Win", mod: .leftGUI)
+                ABKey(label: "Fn", kind: .gray, fontSize: 19, onPress: {
+                    store.layout = isMac ? .win : .mac
+                    Haptics.tap()
+                })
+                ABKey(label: "More", kind: .gray, fontSize: 19, onPress: { showMore = true })
             }
-            // 数字 / 符号行
+
             if symbols {
-                keyRow(numberRow)
-                keyRow(symbolRow)
+                pairRow(numberRow, fontSize: 17)
+                pairRow(symbolRow, fontSize: 17)
+                HStack(spacing: 6) {
+                    pairKeys(punctRow, fontSize: 17)
+                    ABKey(label: "⌫", fontSize: 21, repeats: true, onPress: { tap(.backspace) })
+                        .layoutPriority(1.5)
+                    arrowKey("←", .leftArrow)
+                    arrowKey("↓", .downArrow)
+                    arrowKey("→", .rightArrow)
+                }
             } else {
-                keyRow(rows[0])
+                letterRow(rows[0])
                 HStack(spacing: 6) {
                     Spacer(minLength: 0).frame(maxWidth: .infinity)
                     letterRow(rows[1])
                     Spacer(minLength: 0).frame(maxWidth: .infinity)
                 }
                 HStack(spacing: 6) {
-                    modKey("Shift", mod: .leftShift, flex: 1.5)
+                    shiftKey
                     letterRow(rows[2])
-                    ABKey(label: "⌫", fontSize: 21) { tap(.backspace) }
-                        .frame(maxWidth: .infinity)
+                    ABKey(label: "⌫", fontSize: 21, repeats: true, onPress: { tap(.backspace) })
                         .layoutPriority(1.5)
                 }
             }
+
             // 底行
             HStack(spacing: 6) {
-                ABKey(label: symbols ? "ABC" : "123", kind: .gray, fontSize: 19) {
+                ABKey(label: symbols ? "ABC" : "123", kind: .gray, fontSize: 19, onPress: {
                     symbols.toggle()
                     Haptics.tap()
-                }
+                })
                 .layoutPriority(1.4)
-                ABKey(label: ",", fontSize: 21) { sendChar(",") }
-                ABKey(label: "Space", fontSize: 21) { tap(.space) }
+                if symbols {
+                    arrowKey("↑", .upArrow)
+                } else {
+                    ABKey(label: ",", fontSize: 21, onPress: { sendChar(",") })
+                }
+                ABKey(label: "Space", fontSize: 21, repeats: true, onPress: { tap(.space) })
                     .layoutPriority(5)
-                ABKey(label: ".", fontSize: 21) { sendChar(".") }
-                ABKey(label: "Return", kind: .green, fontSize: 19) { tap(.return) }
+                if symbols {
+                    ABKey(label: "⇧", kind: shiftActive ? .green : .gray, fontSize: 21, onPress: { toggleShift() })
+                } else {
+                    ABKey(label: ".", fontSize: 21, onPress: { sendChar(".") })
+                }
+                ABKey(label: "Return", kind: .green, fontSize: 19, onPress: { tap(.return) })
                     .layoutPriority(1.5)
             }
         }
     }
 
-    private func keyRow(_ chars: [String]) -> some View {
-        HStack(spacing: 6) {
-            ForEach(chars, id: \.self) { c in
-                ABKey(label: c, fontSize: 22) { sendChar(c) }
+    private var shiftActive: Bool {
+        capsLock || sticky.contains(.leftShift) || sticky.contains(.rightShift)
+    }
+
+    private var shiftKey: some View {
+        ABKey(label: capsLock ? "⇪" : "Shift",
+              kind: shiftActive ? .green : .gray,
+              flex: 1.5,
+              fontSize: 19,
+              onPress: { toggleShift() })
+    }
+
+    private func toggleShift() {
+        let now = Date()
+        if now.timeIntervalSince(lastShiftTap) < 0.35 {
+            capsLock.toggle()
+            sticky.remove(.leftShift)
+            sticky.remove(.rightShift)
+            lastShiftTap = .distantPast
+        } else {
+            if capsLock {
+                capsLock = false
+            } else if sticky.contains(.leftShift) {
+                sticky.remove(.leftShift)
+            } else {
+                sticky.insert(.leftShift)
             }
+            lastShiftTap = now
         }
+        Haptics.tap()
+    }
+
+    private func arrowKey(_ label: String, _ code: Keycode) -> some View {
+        ABKey(label: label, fontSize: 21, repeats: true, onPress: { tap(code) })
     }
 
     private func letterRow(_ chars: [String]) -> some View {
-        ForEach(chars, id: \.self) { c in
-            ABKey(label: c, fontSize: 22) { sendChar(c) }
+        HStack(spacing: 6) {
+            ForEach(chars, id: \.self) { c in
+                ABKey(label: c, fontSize: 22, repeats: true, onPress: { sendLetter(c) })
+            }
         }
     }
 
-    private func keyRow(_ pairs: [(String, String)]) -> some View {
-        HStack(spacing: 6) {
-            ForEach(pairs, id: \.0) { pair in
-                ABKey(label: pair.0, sub: symbols ? nil : pair.1, fontSize: 19) {
-                    let upper = sticky.contains(.leftShift) || sticky.contains(.rightShift)
-                    sendChar(upper ? pair.1 : pair.0)
-                    clearSticky()
-                }
-            }
+    private func pairRow(_ pairs: [(String, String)], fontSize: CGFloat) -> some View {
+        HStack(spacing: 6) { pairKeys(pairs, fontSize: fontSize) }
+    }
+
+    private func pairKeys(_ pairs: [(String, String)], fontSize: CGFloat) -> some View {
+        ForEach(pairs, id: \.0) { pair in
+            ABKey(label: pair.0, sub: pair.1, fontSize: fontSize, onPress: {
+                sendChar(shiftActive ? pair.1 : pair.0)
+                releaseShift()
+            })
         }
     }
 
     private func modKey(_ title: String, mod: KeyboardModifiers, flex: Double = 1) -> some View {
         let active = sticky.contains(mod)
-        return AnyView(
-            ABKey(label: title, kind: active ? .green : .gray, flex: flex, fontSize: 19) {
-                if sticky.contains(mod) {
-                    sticky.remove(mod)
-                } else {
-                    sticky.insert(mod)
-                }
-                Haptics.tap()
+        return ABKey(label: title, kind: active ? .green : .gray, flex: flex, fontSize: 19, onPress: {
+            if sticky.contains(mod) {
+                sticky.remove(mod)
+            } else {
+                sticky.insert(mod)
             }
-        )
+            Haptics.tap()
+        })
     }
 
-    private func tap(_ key: Keycode) {
-        hid.tap(key, modifiers: sticky)
-        clearSticky()
-        Haptics.tap()
+    private func tap(_ key: Keycode, keepModifiers: Bool = false) {
+        var mods = sticky
+        if capsLock { mods.insert(.leftShift) }
+        hid.tap(key, modifiers: mods)
+        if !keepModifiers { clearSticky() }
+    }
+
+    private func sendLetter(_ c: String) {
+        let upper = shiftActive
+        let text = upper ? c.uppercased() : c.lowercased()
+        guard let first = text.first else { return }
+        let extra = sticky.subtracting([.leftShift, .rightShift])
+        for report in HIDInput.keyReports(for: first, adding: extra) {
+            hid.sendKeyboard(report)
+        }
+        releaseShift()
     }
 
     private func sendChar(_ c: String) {
-        let shift = sticky.contains(.leftShift) || sticky.contains(.rightShift)
-        let mods = shift ? sticky.subtracting(.leftShift).union(.leftShift) : sticky
-        if let first = c.lowercased().first {
-            switch first {
-            case "a"..."z":
-                let code = Keycode(rawValue: 0x04 + UInt8(first.asciiValue! - 97))!
-                hid.tap(code, modifiers: mods.union(shift ? .leftShift : []))
-                clearSticky()
-                Haptics.tap()
-                return
-            default: break
-            }
+        guard let first = c.first else { return }
+        let extra = sticky.subtracting([.leftShift, .rightShift])
+        for report in HIDInput.keyReports(for: first, adding: extra) {
+            hid.sendKeyboard(report)
         }
-        hid.type(Character(c))
-        clearSticky()
-        Haptics.tap()
+        releaseShift()
+    }
+
+    private func releaseShift() {
+        if !capsLock {
+            sticky.remove(.leftShift)
+            sticky.remove(.rightShift)
+        }
+        // Ctrl / Alt / Win stay sticky only for special keys; normal chars clear them
+        sticky = []
     }
 
     private func clearSticky() {
@@ -448,6 +558,8 @@ struct ABKeyboardPanel: View {
 struct ABTrackpadPanel: View {
     @Environment(\.hid) private var hid
     @State private var showButtons = true
+    @AppStorage(AppSettings.touchpadSensitivityKey) private var pointerSensitivity = AppSettings.defaultPointerSensitivity
+    @AppStorage(AppSettings.scrollSensitivityKey) private var scrollSensitivity = AppSettings.defaultScrollSensitivity
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -460,12 +572,13 @@ struct ABTrackpadPanel: View {
                 )
             ABTouchSurface(
                 onMove: { dx, dy in
-                    hid.move(dx: HIDInput.clamp(dx * 1.5), dy: HIDInput.clamp(dy * 1.5))
+                    let k = 0.4 + pointerSensitivity * 0.2
+                    hid.move(dx: HIDInput.clamp(dx * k), dy: HIDInput.clamp(dy * k))
                 },
                 onTap: { hid.click(.left) },
                 onRightTap: { hid.click(.right) },
                 onScroll: { dy in
-                    hid.scroll(HIDInput.clamp(dy * 1.2))
+                    hid.scroll(HIDInput.clamp(dy * (0.4 + scrollSensitivity * 0.8)))
                 }
             )
             if showButtons {
@@ -894,21 +1007,53 @@ struct ABSystemKeyboardSheet: View {
 
 struct ABMoreSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.hid) private var hid
+    @EnvironmentObject private var store: AirBoardStore
+    @AppStorage(AppSettings.touchpadSensitivityKey) private var pointerSensitivity = AppSettings.defaultPointerSensitivity
+    @AppStorage(AppSettings.scrollSensitivityKey) private var scrollSensitivity = AppSettings.defaultScrollSensitivity
     @Binding var showSettings: Bool
 
     var body: some View {
         NavigationView {
             List {
-                Button {
-                    dismiss()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { showSettings = true }
-                } label: {
-                    Label("自定义快捷键与文本片段", systemImage: "command.square")
+                Section("快捷操作") {
+                    Button {
+                        sendCombo("c", primary: true)
+                    } label: { Label("复制", systemImage: "doc.on.doc") }
+                    Button {
+                        sendCombo("v", primary: true)
+                    } label: { Label("粘贴", systemImage: "doc.on.clipboard") }
+                    Button {
+                        sendCombo("a", primary: true)
+                    } label: { Label("全选", systemImage: "select.all") }
+                    Button {
+                        sendCombo("z", primary: true)
+                    } label: { Label("撤销", systemImage: "arrow.uturn.backward") }
                 }
-                Button {
-                    dismiss()
-                } label: {
-                    Label("关闭", systemImage: "xmark.circle")
+                Section("键盘布局") {
+                    Picker("布局", selection: $store.layout) {
+                        Text("Windows").tag(AirBoardLayout.win)
+                        Text("Mac").tag(AirBoardLayout.mac)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section("触控板") {
+                    VStack(alignment: .leading) {
+                        Text("指针速度 \(pointerSensitivity, specifier: "%.1f")")
+                        Slider(value: $pointerSensitivity, in: AppSettings.pointerSensitivityRange, step: 0.5)
+                    }
+                    VStack(alignment: .leading) {
+                        Text("滚动速度 \(scrollSensitivity, specifier: "%.1f")")
+                        Slider(value: $scrollSensitivity, in: AppSettings.scrollSensitivityRange, step: 0.5)
+                    }
+                }
+                Section {
+                    Button {
+                        dismiss()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { showSettings = true }
+                    } label: {
+                        Label("自定义快捷键与文本片段", systemImage: "command.square")
+                    }
                 }
             }
             .navigationTitle("更多")
@@ -918,6 +1063,15 @@ struct ABMoreSheet: View {
                 }
             }
         }
+    }
+
+    private func sendCombo(_ key: String, primary: Bool) {
+        guard let first = key.first else { return }
+        let mods: KeyboardModifiers = primary ? store.layout.primaryModifier : []
+        for report in HIDInput.keyReports(for: first, adding: mods) {
+            hid.sendKeyboard(report)
+        }
+        dismiss()
     }
 }
 
