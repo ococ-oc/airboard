@@ -13,20 +13,25 @@ jobs:
 
       - name: Install xcodegen and ldid (prebuilt binaries)
         run: |
-          mkdir -p "$RUNNER_TEMP/bin"
+          set -e
+          TOOLS="$RUNNER_TEMP/tools"
+          mkdir -p "$TOOLS/bin" "$TOOLS/share"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
             "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip"
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/bin"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xg"
+          cp -R "$RUNNER_TEMP/xg/xcodegen/bin/." "$TOOLS/bin/"
+          cp -R "$RUNNER_TEMP/xg/xcodegen/share/." "$TOOLS/share/"
           ARCH="$(uname -m)"
           if [ "$ARCH" = "arm64" ]; then
             LDID_BIN="ldid_macosx_arm64"
           else
             LDID_BIN="ldid_macosx_x86_64"
           fi
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/ldid" \
+          curl -fsSL --retry 3 -o "$TOOLS/bin/ldid" \
             "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$LDID_BIN"
-          chmod +x "$RUNNER_TEMP/bin/xcodegen" "$RUNNER_TEMP/bin/ldid"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          chmod +x "$TOOLS/bin/xcodegen" "$TOOLS/bin/ldid"
+          echo "$TOOLS/bin" >> "$GITHUB_PATH"
+          export PATH="$TOOLS/bin:$PATH"
           xcodegen --version
           ldid 2>&1 | head -3 || true
 
