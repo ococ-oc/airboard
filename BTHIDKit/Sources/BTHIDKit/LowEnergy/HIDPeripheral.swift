@@ -157,7 +157,7 @@ public final class HIDPeripheral: NSObject, ObservableObject {
         profile.battery(clamped)
         let asHIDReport = Data([clamped])
         if let id = identity.batteryReportID { cachedReports[id] = asHIDReport }
-        if let batteryLevelChar { _ = updateValue(asHIDReport, for: batteryLevelChar) }
+        if let batteryLevelChar { enqueueReport(asHIDReport, for: batteryLevelChar) }
     }
 
     /// cycle temp service to fix stale GATT cache
