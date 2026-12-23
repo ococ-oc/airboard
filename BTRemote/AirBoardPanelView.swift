@@ -283,9 +283,9 @@ private struct ABKey: View {
 private final class ABKeyRepeater: ObservableObject {
     private var task: Task<Void, Never>?
 
-    func start(fire: @escaping @MainActor () -> Void) {
+    func start(fire: @escaping () -> Void) {
         stop()
-        task = Task { @MainActor in
+        task = Task {
             try? await Task.sleep(nanoseconds: 480_000_000)
             while !Task.isCancelled {
                 fire()
