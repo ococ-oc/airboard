@@ -26,8 +26,10 @@ final class Combo: ObservableObject, HIDProfile {
         model: "BTRemote-1.0",
         // pid.codes open-source VID (avoids 0xFFFF test VID being rejected as unknown)
         pnp: PnPID(source: 1, vendor: 0x1209, product: 0x0001, version: 0x0100),
-        // bcdHID 1.11, country 0, flags = NormallyConnectable
-        hidInformation: Data([0x11, 0x01, 0x00, 0x01]),
+        // bcdHID 1.11, bCountryCode 0x21 (US), flags = RemoteWake | NormallyConnectable
+        // NormallyConnectable is required by HOGP so iOS registers the device as a
+        // hardware keyboard and collapses the onscreen keyboard to the prediction bar.
+        hidInformation: Data([0x11, 0x01, 0x21, 0x03]),
         reportMap: reportMap,
         reports: [
             HIDReport(ReportID.keyboard.rawValue, .input),
