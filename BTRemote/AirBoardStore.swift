@@ -123,7 +123,7 @@ final class AirBoardStore: ObservableObject {
 
     init() {
         let defaults = UserDefaults.standard
-        layout = AirBoardLayout(rawValue: defaults.string(forKey: Key.layout) ?? "") ?? .mac
+        layout = AirBoardLayout(rawValue: defaults.string(forKey: Key.layout) ?? "") ?? .win
         presentationUsesArrows = defaults.object(forKey: Key.presentationArrows) as? Bool ?? true
         shortcuts = Self.load(forKey: Key.shortcuts) ?? Self.defaultShortcuts
         snippets = Self.load(forKey: Key.snippets) ?? Self.defaultSnippets

@@ -6,6 +6,21 @@ import SwiftUI
 
 // MARK: - 主题（按 AirBoard 浅绿面板配色）
 
+// 竖屏键盘实测配色（按参考图采样）
+private enum ABPortrait {
+    static let bg = Color(red: 0.918, green: 0.976, blue: 0.906)        // #EAF9E7
+    static let padBg = Color(red: 0.898, green: 0.961, blue: 0.890)     // #E5F5E3
+    static let border = Color(red: 0.451, green: 0.592, blue: 0.396)    // #739765
+    static let ink = Color(red: 0.094, green: 0.188, blue: 0.055)       // #18300E
+    static let inkSoft = Color(red: 0.353, green: 0.463, blue: 0.322)   // #607652
+    static let green = Color(red: 0.078, green: 0.478, blue: 0.200)     // #147A33
+    static let greenTap = Color(red: 0.816, green: 0.949, blue: 0.671)  // 按下态
+    static let keyWhite = Color.white
+    static let keyGray = Color(red: 0.847, green: 0.878, blue: 0.812)   // #D8E0CF
+    static let keyStroke = Color(red: 0.769, green: 0.831, blue: 0.745) // #C4D4BE
+    static let tabActive = Color(red: 0.816, green: 0.949, blue: 0.671) // #D0F2AB
+}
+
 enum ABTheme {
     static let bg = Color(red: 0.914, green: 0.969, blue: 0.906)
     static let ink = Color(red: 0.067, green: 0.180, blue: 0.090)
@@ -82,7 +97,7 @@ struct AirBoardPanelView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             bottomBar
         }
-        .background(ABTheme.bg.ignoresSafeArea())
+        .background(ABPortrait.bg.ignoresSafeArea())
         .sheet(isPresented: $showSettings) {
             ABSettingsSheet()
         }
@@ -104,13 +119,13 @@ struct AirBoardPanelView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 Image(systemName: "bluetooth")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(ABTheme.green)
+                    .foregroundColor(ABPortrait.green)
                 Text(bluetoothLabel)
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundColor(ABTheme.ink)
+                    .foregroundColor(ABPortrait.ink)
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
@@ -118,7 +133,7 @@ struct AirBoardPanelView: View {
                 Button {
                     showSystemKeyboard = true
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: "keyboard")
                             .font(.system(size: 14, weight: .medium))
                         Text("系统键盘")
@@ -127,9 +142,9 @@ struct AirBoardPanelView: View {
                     .foregroundColor(ABTheme.ink)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
-                    .background(ABTheme.bg)
+                    .background(ABPortrait.bg)
                     .overlay(
-                        Capsule().stroke(ABTheme.keyStroke, lineWidth: 1.4)
+                        Capsule().stroke(ABPortrait.border, lineWidth: 1.5)
                     )
                 }
                 .buttonStyle(.plain)
@@ -138,15 +153,15 @@ struct AirBoardPanelView: View {
             Button {
                 showSettings = true
             } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.system(size: 26))
-                    .foregroundColor(ABTheme.ink)
+                Image(systemName: "gearshape")
+                    .font(.system(size: 28, weight: .medium))
+                    .foregroundColor(ABPortrait.ink)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 18)
-        .padding(.top, 8)
-        .padding(.bottom, 10)
+        .padding(.top, 12)
+        .padding(.bottom, 14)
     }
 
     private var bottomBar: some View {
@@ -162,16 +177,16 @@ struct AirBoardPanelView: View {
                                 .frame(width: 24, height: 24)
                         } else {
                             Image(systemName: item.icon)
-                                .font(.system(size: 22, weight: .medium))
+                                .font(.system(size: 20, weight: .medium))
                         }
                         Text(item.title)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                     }
-                    .foregroundColor(ABTheme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 66)
+                    .foregroundColor(ABPortrait.ink)
+                    .frame(maxWidth: .infinity, minHeight: 52)
                     .background(
-                        RoundedRectangle(cornerRadius: 16)
-                            .fill(panel == item ? ABTheme.tabActive : Color.clear)
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(panel == item ? ABPortrait.tabActive : Color.clear)
                     )
                 }
                 .buttonStyle(.plain)
@@ -187,7 +202,7 @@ struct AirBoardPanelView: View {
             ForEach(0..<3) { _ in
                 HStack(spacing: 3) {
                     ForEach(0..<3) { _ in
-                        Circle().fill(ABTheme.ink).frame(width: 3.6, height: 3.6)
+                        Circle().fill(ABPortrait.ink).frame(width: 3.6, height: 3.6)
                     }
                 }
             }
@@ -216,11 +231,11 @@ private struct ABKey: View {
     var body: some View {
         ZStack {
             if kind != .plain {
-                RoundedRectangle(cornerRadius: 13)
-                    .fill(pressed ? ABTheme.greenTap : fill)
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(pressed ? ABPortrait.greenTap : fill)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 13)
-                            .stroke(ABTheme.keyStroke, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(ABPortrait.keyStroke, lineWidth: 1)
                     )
                     .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
             }
@@ -228,7 +243,7 @@ private struct ABKey: View {
                 VStack(spacing: 0) {
                     Text(sub)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(ABTheme.inkSoft)
+                        .foregroundColor(ABPortrait.inkSoft)
                     Text(label)
                         .font(.system(size: fontSize, weight: .regular))
                         .foregroundColor(foreground)
@@ -242,7 +257,7 @@ private struct ABKey: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 0)
-        .aspectRatio(0.74, contentMode: .fit)
+        .aspectRatio(0.68, contentMode: .fit)
         .contentShape(Rectangle())
         // Fire on touch-down (not touch-up) for snappy response, plus key repeat.
         .gesture(
@@ -267,15 +282,15 @@ private struct ABKey: View {
 
     private var fill: Color {
         switch kind {
-        case .white: return ABTheme.keyWhite
-        case .gray: return ABTheme.keyGray
-        case .green: return ABTheme.green
+        case .white: return ABPortrait.keyWhite
+        case .gray: return ABPortrait.keyGray
+        case .green: return ABPortrait.green
         case .plain: return .clear
         }
     }
 
     private var foreground: Color {
-        kind == .green ? .white : ABTheme.ink
+        kind == .green ? .white : ABPortrait.ink
     }
 }
 
@@ -335,7 +350,7 @@ struct ABKeyboardPanel: View {
     ]
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 24) {
             touchpadArea
             keysArea
         }
@@ -347,10 +362,10 @@ struct ABKeyboardPanel: View {
     private var touchpadArea: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 30)
-                .fill(ABTheme.bg)
+                .fill(ABPortrait.padBg)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 30)
-                        .stroke(ABTheme.border, lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: 22)
+                        .stroke(ABPortrait.border, lineWidth: 1.5)
                 )
             ABTouchSurface(
                 onMove: { dx, dy in
@@ -366,10 +381,10 @@ struct ABKeyboardPanel: View {
             VStack(spacing: 6) {
                 Text("单指滑动移动 · 轻点单击")
                     .font(.system(size: 19))
-                    .foregroundColor(ABTheme.inkSoft)
+                    .foregroundColor(ABPortrait.inkSoft)
                 Text("双指轻点右键 · 双指滑动滚动")
                     .font(.system(size: 19))
-                    .foregroundColor(ABTheme.inkSoft)
+                    .foregroundColor(ABPortrait.inkSoft)
             }
             .allowsHitTesting(false)
         }
@@ -377,9 +392,9 @@ struct ABKeyboardPanel: View {
     }
 
     private var keysArea: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 5) {
             // 功能行：Mac / Win 两套修饰键
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 ABKey(label: "Esc", fontSize: 19, onPress: { tap(.escape) })
                 ABKey(label: "Tab", fontSize: 19, onPress: { tap(.tab) })
                 modKey(isMac ? "⌃" : "Ctrl", mod: .leftCtrl)
@@ -395,22 +410,22 @@ struct ABKeyboardPanel: View {
             if symbols {
                 pairRow(numberRow, fontSize: 17)
                 pairRow(symbolRow, fontSize: 17)
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     pairKeys(punctRow, fontSize: 17)
                     ABKey(label: "⌫", fontSize: 21, repeats: true, onPress: { tap(.backspace) })
-                        .layoutPriority(1.5)
+                        .layoutPriority(1.55)
                     arrowKey("←", .leftArrow)
                     arrowKey("↓", .downArrow)
                     arrowKey("→", .rightArrow)
                 }
             } else {
                 letterRow(rows[0])
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Spacer(minLength: 0).frame(maxWidth: .infinity)
                     letterRow(rows[1])
                     Spacer(minLength: 0).frame(maxWidth: .infinity)
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     shiftKey
                     letterRow(rows[2])
                     ABKey(label: "⌫", fontSize: 21, repeats: true, onPress: { tap(.backspace) })
@@ -419,12 +434,12 @@ struct ABKeyboardPanel: View {
             }
 
             // 底行
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 ABKey(label: symbols ? "ABC" : "123", kind: .gray, fontSize: 19, onPress: {
                     symbols.toggle()
                     Haptics.tap()
                 })
-                .layoutPriority(1.4)
+                .layoutPriority(1.65)
                 if symbols {
                     arrowKey("↑", .upArrow)
                 } else {
@@ -438,7 +453,7 @@ struct ABKeyboardPanel: View {
                     ABKey(label: ".", fontSize: 21, onPress: { sendChar(".") })
                 }
                 ABKey(label: "Return", kind: .green, fontSize: 19, onPress: { tap(.return) })
-                    .layoutPriority(1.5)
+                    .layoutPriority(1.85)
             }
         }
     }
@@ -450,7 +465,7 @@ struct ABKeyboardPanel: View {
     private var shiftKey: some View {
         ABKey(label: capsLock ? "⇪" : "Shift",
               kind: shiftActive ? .green : .gray,
-              flex: 1.5,
+              flex: 1.55,
               fontSize: 19,
               onPress: { toggleShift() })
     }
@@ -480,7 +495,7 @@ struct ABKeyboardPanel: View {
     }
 
     private func letterRow(_ chars: [String]) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             ForEach(chars, id: \.self) { c in
                 ABKey(label: c, fontSize: 22, repeats: true, onPress: { sendLetter(c) })
             }
@@ -488,7 +503,7 @@ struct ABKeyboardPanel: View {
     }
 
     private func pairRow(_ pairs: [(String, String)], fontSize: CGFloat) -> some View {
-        HStack(spacing: 6) { pairKeys(pairs, fontSize: fontSize) }
+        HStack(spacing: 5) { pairKeys(pairs, fontSize: fontSize) }
     }
 
     private func pairKeys(_ pairs: [(String, String)], fontSize: CGFloat) -> some View {
@@ -636,7 +651,7 @@ struct ABPresentationPanel: View {
         VStack(spacing: 0) {
             Text("Mac 和 Windows 上的 PowerPoint 预设快捷键。")
                 .font(.system(size: 17))
-                .foregroundColor(ABTheme.inkSoft)
+                .foregroundColor(ABPortrait.inkSoft)
                 .padding(.top, 6)
                 .padding(.bottom, 36)
 
@@ -977,7 +992,7 @@ struct ABSystemKeyboardSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("用 iPhone 系统键盘输入，内容会实时发送到已配对的 iPad（仅支持英文、数字与符号）。")
                     .font(.system(size: 14))
-                    .foregroundColor(ABTheme.inkSoft)
+                    .foregroundColor(ABPortrait.inkSoft)
                 TextField("在这里输入…", text: $text)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
