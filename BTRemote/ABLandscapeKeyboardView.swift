@@ -60,7 +60,7 @@ struct ABLandscapeView: View {
     }
 
     private var landscapeBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             ForEach(ABPanel.allCases) { item in
                 Button {
                     panel = item
@@ -71,13 +71,13 @@ struct ABLandscapeView: View {
                             dotsIcon
                         } else {
                             Image(systemName: item.icon)
-                                .font(.system(size: 18, weight: .medium))
+                                .font(.system(size: 17, weight: .medium))
                         }
                     }
                     .foregroundColor(ABTheme.ink)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 36, height: 38)
                     .background(panel == item ? ABTheme.greenTap : Color.clear)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(.plain)
             }
@@ -87,34 +87,32 @@ struct ABLandscapeView: View {
                 isMacLayout.toggle()
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: isMacLayout ? "apple.logo" : "rectangle.split.3x3.fill")
-                        .font(.system(size: 16, weight: .semibold))
+                    Image(systemName: isMacLayout ? "apple.logo" : "square.grid.2x2.fill")
+                        .font(.system(size: 15, weight: .semibold))
                     Text(isMacLayout ? "Mac" : "Windows")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 .foregroundColor(ABTheme.ink)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(Color(red: 0.949, green: 0.969, blue: 0.937))
+                .padding(.horizontal, 15)
+                .padding(.vertical, 8)
+                .background(Color(red: 0.937, green: 0.957, blue: 0.925))
                 .clipShape(Capsule())
+                .fixedSize()
             }
             .buttonStyle(.plain)
 
-            // 更多胶囊
+            // 更多胶囊（图标式，贴合参考图）
             Button {
                 showMore = true
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "square.grid.2x2.fill")
-                        .font(.system(size: 15))
-                    Text("更多")
-                        .font(.system(size: 17, weight: .semibold))
-                }
-                .foregroundColor(ABTheme.ink)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .background(Color(red: 0.949, green: 0.969, blue: 0.937))
-                .clipShape(Capsule())
+                Image(systemName: "square.grid.2x2.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(ABTheme.ink)
+                    .frame(width: 42, height: 38)
+                    .background(Color(red: 0.937, green: 0.957, blue: 0.925))
+                    .clipShape(Capsule())
             }
             .buttonStyle(.plain)
 
@@ -124,9 +122,9 @@ struct ABLandscapeView: View {
                     showSystemKeyboard = true
                 } label: {
                     Image(systemName: "keyboard")
-                        .font(.system(size: 18))
+                        .font(.system(size: 16))
                         .foregroundColor(ABTheme.ink)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 38, height: 38)
                         .background(ABTheme.bg)
                         .clipShape(Circle())
                         .overlay(Circle().stroke(ABTheme.green, lineWidth: 1.5))
@@ -136,15 +134,18 @@ struct ABLandscapeView: View {
 
             HStack(spacing: 5) {
                 Image(systemName: "bluetooth")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                 Text(connectionLabel)
                     .font(.system(size: 15, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .foregroundColor(ABTheme.green)
+            .layoutPriority(1)
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 18)
         .padding(.vertical, 8)
     }
 
