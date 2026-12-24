@@ -127,6 +127,7 @@ private final class HIDReportPacer {
     private let rawSend: (UInt8, Data) -> Void
     private var queue: [(UInt8, Data)] = []
     private var draining = false
+    private var releaseWatchdog: Task<Void, Never>?
     private let gap: UInt64 = 28_000_000 // 28 ms
 
     init(rawSend: @escaping (UInt8, Data) -> Void) {
@@ -144,6 +145,23 @@ private final class HIDReportPacer {
             rawSend(id, data)
             return
         }
+        // If a key-down is ever not followed by a key-up (dropped BLE packet or
+        // gesture interruption), the host will auto-repeat that key forever.
+        // Arm a watchdog so a full keyboard release is always sent eventually.
+        if id == ReportID.keyboard.rawValue {
+            releaseWatchdog?.cancel()
+            let isRelease = data.allSatisfy { $0 == 0 }
+            if isRelease {
+                releaseWatchdog = nil
+            } else {
+                releaseWatchdog = Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: 260_000_000)
+                    guard let self, !Task.isCancelled else { return }
+                    self.enqueue(id: ReportID.keyboard.rawValue, data: KeyboardReport.zero.data)
+                }
+            }
+        }
+        if queue.count > 48 { queue.removeFirst(queue.count - 48) }
         queue.append((id, data))
         guard !draining else { return }
         draining = true

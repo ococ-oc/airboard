@@ -379,43 +379,56 @@ private struct LKey: View {
     let item: LItem
     let width: CGFloat
     let rowH: CGFloat
+    @State private var pressed = false
 
     var body: some View {
-        Button(action: item.action) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(fill)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(ABTheme.keyStroke, lineWidth: 1))
-                    .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
-                if let top = item.top {
-                    VStack(spacing: 2) {
-                        Text(top)
-                            .font(.system(size: item.fontSize * 0.66, weight: .regular))
-                            .foregroundColor(ABTheme.inkSoft)
-                        Text(item.label)
-                            .font(.system(size: item.fontSize, weight: .regular))
-                            .foregroundColor(ABTheme.ink)
-                    }
-                } else if let sub = item.sub {
-                    VStack(spacing: 0) {
-                        Text(sub)
-                            .font(.system(size: item.fontSize * 0.62, weight: .regular))
-                            .foregroundColor(ABTheme.inkSoft)
-                        Text(item.label)
-                            .font(.system(size: item.fontSize, weight: .regular))
-                            .foregroundColor(ABTheme.ink)
-                    }
-                } else {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(pressed ? ABTheme.greenTap : fill)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(ABTheme.keyStroke, lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
+            if let top = item.top {
+                VStack(spacing: 2) {
+                    Text(top)
+                        .font(.system(size: item.fontSize * 0.66, weight: .regular))
+                        .foregroundColor(ABTheme.inkSoft)
                     Text(item.label)
                         .font(.system(size: item.fontSize, weight: .regular))
-                        .foregroundColor(item.kind == .green ? .white : ABTheme.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .foregroundColor(ABTheme.ink)
                 }
+            } else if let sub = item.sub {
+                VStack(spacing: 0) {
+                    Text(sub)
+                        .font(.system(size: item.fontSize * 0.62, weight: .regular))
+                        .foregroundColor(ABTheme.inkSoft)
+                    Text(item.label)
+                        .font(.system(size: item.fontSize, weight: .regular))
+                        .foregroundColor(ABTheme.ink)
+                }
+            } else {
+                Text(item.label)
+                    .font(.system(size: item.fontSize, weight: .regular))
+                    .foregroundColor(item.kind == .green ? .white : ABTheme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
-            .frame(width: width, height: rowH)
         }
-        .buttonStyle(.plain)
+        .frame(width: width, height: rowH)
+        .contentShape(Rectangle())
+        // Fire exactly once on touch-down, matching the portrait keys. A plain
+        // Button can fire repeatedly on some iOS versions and leave a key stuck.
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !pressed {
+                        pressed = true
+                        Haptics.tap()
+                        item.action()
+                    }
+                }
+                .onEnded { _ in pressed = false }
+        )
+        .onDisappear { pressed = false }
     }
 
     private var fill: Color {
