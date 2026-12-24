@@ -569,7 +569,7 @@ extension HIDPeripheral: @preconcurrency CBPeripheralManagerDelegate {
             switch report.type {
             case .input: return Data([report.id]) + (cachedReports[report.id] ?? Data())
             case .output: return Data()
-            case .feature: return Data([report.id]) + profile.feature(report.id)
+            case .feature: return profile.feature(report.id).map { Data([report.id]) + $0 } ?? Data()
             }
         case GATT.bootMouseInputReport: return identity.boot.flatMap { cachedReports[$0.mouse] }
         case GATT.bootKeyboardInputReport: return identity.boot.flatMap { cachedReports[$0.keyboard] }
