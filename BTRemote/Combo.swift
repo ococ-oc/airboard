@@ -23,8 +23,8 @@ final class Combo: ObservableObject, HIDProfile {
         model: "BTRemote-1.0",
         // pid.codes open-source VID (avoids 0xFFFF test VID being rejected as unknown)
         pnp: PnPID(source: 1, vendor: 0x1209, product: 0x0001, version: 0x0100),
-        // bcdHID 1.11, country 0, flags = NormallyConnectable
-        hidInformation: Data([0x11, 0x01, 0x00, 0x01]),
+        // bcdHID 1.11, country 0, flags = RemoteWake | NormallyConnectable
+        hidInformation: Data([0x11, 0x01, 0x00, 0x03]),
         reportMap: reportMap,
         reports: [
             HIDReport(ReportID.systemControl.rawValue, .input),
@@ -130,7 +130,7 @@ private let reportMap = Data([
     0x81, 0x02, //   Input (Data,Var,Abs): 8 modifier bits
     0x95, 0x01, //   Report Count (1)
     0x75, 0x08, //   Report Size (8)
-    0x81, 0x01, //   Input (Const,Array,Abs): reserved byte
+    0x81, 0x03, //   Input (Const,Var,Abs): reserved byte
     0x19, 0x00, //   Usage Min (0)
     0x29, 0xDD, //   Usage Max (221)
     0x95, 0x06, //   Report Count (6)

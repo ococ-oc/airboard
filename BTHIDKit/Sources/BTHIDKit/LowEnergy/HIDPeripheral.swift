@@ -121,7 +121,7 @@ public final class HIDPeripheral: NSObject, ObservableObject {
         // hosts process it twice or lose the key-up, causing stuck / repeated keys.
         guard let boot = identity.boot else {
             if let char = charsByReport[HIDReport(id, .input)] {
-                enqueueReport(data, for: char)
+                enqueueReport(Data([id]) + data, for: char)
             }
             return
         }
@@ -135,11 +135,14 @@ public final class HIDPeripheral: NSObject, ObservableObject {
                 break
             default:
                 if let char = charsByReport[HIDReport(id, .input)] {
-                    enqueueReport(data, for: char)
+                    enqueueReport(Data([id]) + data, for: char)
                 }
             }
         } else if let char = charsByReport[HIDReport(id, .input)] {
-            enqueueReport(data, for: char)
+            // HOGP Report Protocol: HID Input Report characteristic payloads must
+            // start with the Report ID declared in the Report Map. Boot characteristics
+            // use the raw 8-byte keyboard / 4-byte mouse report without an ID.
+            enqueueReport(Data([id]) + data, for: char)
         }
     }
 
@@ -372,7 +375,7 @@ public final class HIDPeripheral: NSObject, ObservableObject {
     private func broadcast(_ data: Data, reportID: UInt8) {
         cachedReports[reportID] = data
         guard let char = charsByReport[HIDReport(reportID, .input)] else { return }
-        enqueueReport(data, for: char)
+        enqueueReport(Data([reportID]) + data, for: char)
     }
 
     private func enqueueReport(_ data: Data, for char: CBMutableCharacteristic) {
@@ -491,7 +494,7 @@ extension HIDPeripheral: @preconcurrency CBPeripheralManagerDelegate {
            let cached = cachedReports[report.id],
            let char = charsByReport[report]
         {
-            enqueueReport(cached, for: char)
+            enqueueReport(report.type == .input ? Data([report.id]) + cached : cached, for: char)
         } else if characteristic.uuid == GATT.bootMouseInputReport, let bootMouseInputChar,
                   let zero = boot.flatMap({ identity.seedReports[$0.mouse] })
         {
@@ -564,9 +567,9 @@ extension HIDPeripheral: @preconcurrency CBPeripheralManagerDelegate {
         case GATT.report:
             guard let report = report(forCharacteristic: request.characteristic) else { return Data() }
             switch report.type {
-            case .input: return cachedReports[report.id] ?? Data()
+            case .input: return Data([report.id]) + (cachedReports[report.id] ?? Data())
             case .output: return Data()
-            case .feature: return profile.feature(report.id)
+            case .feature: return Data([report.id]) + profile.feature(report.id)
             }
         case GATT.bootMouseInputReport: return identity.boot.flatMap { cachedReports[$0.mouse] }
         case GATT.bootKeyboardInputReport: return identity.boot.flatMap { cachedReports[$0.keyboard] }
@@ -580,8 +583,8 @@ extension HIDPeripheral: @preconcurrency CBPeripheralManagerDelegate {
             _trackInteraction(from: request.central)
             handleWriteRequest(request)
         }
-        if let first = requests.first {
-            peripheral.respond(to: first, withResult: .success)
+        for request in requests {
+            peripheral.respond(to: request, withResult: .success)
         }
     }
 
