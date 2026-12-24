@@ -27,7 +27,11 @@ struct HIDInput {
     }
 
     func tap(_ key: Keycode, modifiers: KeyboardModifiers = []) {
-        sendKeyboard(KeyboardReport(modifiers: modifiers, keys: [key]))
+        // Space must always be a clean, unmodified keypress: Cmd+Space / Ctrl+Space
+        // are intercepted by iPadOS as system shortcuts (Spotlight / input switch)
+        // instead of producing a space.
+        let cleanModifiers = (key == .space) ? [] : modifiers
+        sendKeyboard(KeyboardReport(modifiers: cleanModifiers, keys: [key]))
         sendKeyboard(.zero)
     }
 

@@ -222,7 +222,7 @@ struct ABLandscapeKeyboard: View {
         var items: [LItem] = pairs.enumerated().map { idx, pair in
             if idx == 0 {
                 // 参考图中 ~ 在上、` 在下（主字符为 `）
-                return LItem(label: "~", top: "`", fontSize: 16) {
+                return LItem(label: "`", top: "~", fontSize: 16) {
                     sendPair("`", "~")
                 }
             }
@@ -351,6 +351,12 @@ struct ABLandscapeKeyboard: View {
     }
 
     private func tap(_ key: Keycode) {
+        if key == .space {
+            sticky = []
+            hid.tap(.space)
+            Haptics.tap()
+            return
+        }
         hid.tap(key, modifiers: sticky)
         sticky = []
         Haptics.tap()

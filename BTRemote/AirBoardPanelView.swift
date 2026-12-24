@@ -578,6 +578,11 @@ struct ABKeyboardPanel: View {
     }
 
     private func tap(_ key: Keycode, keepModifiers: Bool = false) {
+        if key == .space {
+            clearSticky()
+            hid.tap(.space)
+            return
+        }
         var mods = sticky
         if capsLock { mods.insert(.leftShift) }
         hid.tap(key, modifiers: mods)
