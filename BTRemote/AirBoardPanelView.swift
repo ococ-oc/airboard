@@ -359,31 +359,21 @@ struct ABKeyboardPanel: View {
     ]
 
     var body: some View {
-        GeometryReader { geo in
-            // 键盘区高度固定由 keyH 推导；触摸板吃掉顶栏与键盘之间的全部剩余高度，
-            // 保证鼠标模拟区尽可能大，不会被压缩塌陷。
-            let spacing: CGFloat = 14
-            let keysH = keyH * 5 + gap * 4
-            let padH = max(160, geo.size.height - keysH - spacing)
-            VStack(spacing: spacing) {
-                touchpadArea
-                    .frame(width: geo.size.width, height: padH)
-                keysArea
-                    .frame(width: geo.size.width, height: keysH, alignment: .top)
-            }
-            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
+        VStack(spacing: 26) {
+            touchpadArea
+            keysArea
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, 0)
+        .padding(.bottom, 2)
         .sheet(isPresented: $showMore) { ABMoreSheet(showSettings: $showSettings) }
     }
 
     private var touchpadArea: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 26)
+            RoundedRectangle(cornerRadius: 22)
                 .fill(ABPortrait.padBg)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 26)
+                    RoundedRectangle(cornerRadius: 22)
                         .stroke(ABPortrait.border, lineWidth: 1.5)
                 )
             ABTouchSurface(
@@ -397,7 +387,7 @@ struct ABKeyboardPanel: View {
                     hid.scroll(HIDInput.clamp(dy * (0.4 + scrollSensitivity * 0.8)))
                 }
             )
-            VStack(spacing: 10) {
+            VStack(spacing: 6) {
                 Text("单指滑动移动 · 轻点单击")
                     .font(.system(size: 19))
                     .foregroundColor(ABPortrait.inkSoft)
@@ -405,7 +395,6 @@ struct ABKeyboardPanel: View {
                     .font(.system(size: 19))
                     .foregroundColor(ABPortrait.inkSoft)
             }
-            .multilineTextAlignment(.center)
             .allowsHitTesting(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
