@@ -219,8 +219,14 @@ struct ABLandscapeKeyboard: View {
             ("%", "5"), ("^", "6"), ("&", "7"), ("*", "8"), ("(", "9"),
             (")", "0"), ("_", "-"), ("+", "=")
         ]
-        var items: [LItem] = pairs.map { pair in
-            LItem(label: pair.1, top: pair.0, fontSize: 16) {
+        var items: [LItem] = pairs.enumerated().map { idx, pair in
+            if idx == 0 {
+                // 参考图中 ~ 在上、` 在下（主字符为 `）
+                return LItem(label: "~", top: "`", fontSize: 16) {
+                    sendPair("`", "~")
+                }
+            }
+            return LItem(label: pair.1, top: pair.0, fontSize: 16) {
                 sendPair(pair.1, pair.0)
             }
         }
