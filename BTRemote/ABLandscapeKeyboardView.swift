@@ -172,7 +172,7 @@ private struct LItem {
     var sub: String? = nil
     var kind: LKeyKind = .white
     var weight: CGFloat = 1
-    var fontSize: CGFloat = 21
+    var fontSize: CGFloat = 15
     let action: () -> Void
 }
 
@@ -188,7 +188,7 @@ struct ABLandscapeKeyboard: View {
 
     var body: some View {
         GeometryReader { geo in
-            let gap: CGFloat = 6
+            let gap: CGFloat = 5
             let padX: CGFloat = 14
             let rowH = max(34, (geo.size.height - 8 - gap * 5) / 6)
             let unit = (geo.size.width - padX * 2 - gap * 13) / 14
@@ -220,11 +220,11 @@ struct ABLandscapeKeyboard: View {
             (")", "0"), ("_", "-"), ("+", "=")
         ]
         var items: [LItem] = pairs.map { pair in
-            LItem(label: pair.1, top: pair.0, fontSize: 22) {
+            LItem(label: pair.1, top: pair.0, fontSize: 16) {
                 sendPair(pair.1, pair.0)
             }
         }
-        items.append(LItem(label: isMacLayout ? "⌫" : "Bksp", fontSize: 19) {
+        items.append(LItem(label: isMacLayout ? "⌫" : "Bksp", fontSize: 14) {
             tap(.backspace)
         })
         return items
@@ -232,7 +232,7 @@ struct ABLandscapeKeyboard: View {
 
     private var qRow: [LItem] {
         var items: [LItem] = [
-            LItem(label: isMacLayout ? "⇥" : "Tab", fontSize: 18) { tap(.tab) }
+            LItem(label: isMacLayout ? "⇥" : "Tab", fontSize: 14) { tap(.tab) }
         ]
         items += "QWERTYUIOP".map { c in
             LItem(label: String(c)) { sendLetter(String(c)) }
@@ -247,7 +247,7 @@ struct ABLandscapeKeyboard: View {
 
     private var aRow: [LItem] {
         var items: [LItem] = [
-            LItem(label: isMacLayout ? "⇧" : "Caps", weight: 1.05, fontSize: 18) {
+            LItem(label: isMacLayout ? "⇧" : "Caps", weight: 1.05, fontSize: 14) {
                 caps.toggle()
                 Haptics.tap()
             }
@@ -258,14 +258,14 @@ struct ABLandscapeKeyboard: View {
         items += [
             LItem(label: ";", top: ":") { sendPair(";", ":") },
             LItem(label: "'", top: "\"") { sendPair("'", "\"") },
-            LItem(label: "↵", kind: .green, weight: 1.05, fontSize: 22) { tap(.return) }
+            LItem(label: "↵", kind: .green, weight: 1.05, fontSize: 16) { tap(.return) }
         ]
         return items
     }
 
     private var zRow: [LItem] {
         var items: [LItem] = [
-            LItem(label: isMacLayout ? "⇧" : "Shift", kind: .gray, weight: 1.9, fontSize: 18) {
+            LItem(label: isMacLayout ? "⇧" : "Shift", kind: .gray, weight: 1.9, fontSize: 14) {
                 toggle(.leftShift)
             }
         ]
@@ -276,7 +276,7 @@ struct ABLandscapeKeyboard: View {
             LItem(label: ",", top: "<") { sendPair(",", "<") },
             LItem(label: ".", top: ">") { sendPair(".", ">") },
             LItem(label: "/", top: "?") { sendPair("/", "?") },
-            LItem(label: isMacLayout ? "⇧" : "Shift", kind: .gray, weight: 1.9, fontSize: 18) {
+            LItem(label: isMacLayout ? "⇧" : "Shift", kind: .gray, weight: 1.9, fontSize: 14) {
                 toggle(.rightShift)
             }
         ]
@@ -286,29 +286,29 @@ struct ABLandscapeKeyboard: View {
     private var bottomRow: [LItem] {
         if isMacLayout {
             return [
-                LItem(label: "fn", kind: .gray, weight: 1, fontSize: 17) { Haptics.tap() },
+                LItem(label: "fn", kind: .gray, weight: 1, fontSize: 14) { Haptics.tap() },
                 LItem(label: "≡", kind: .gray, weight: 1) { showMore = true },
-                LItem(label: "ctrl", sub: "^", kind: .gray, weight: 1.15, fontSize: 17) { toggle(.leftCtrl) },
-                LItem(label: "opt", sub: "⌥", kind: .gray, weight: 1.15, fontSize: 17) { toggle(.leftAlt) },
-                LItem(label: "cmd", sub: "⌘", kind: .gray, weight: 1.7, fontSize: 17) { toggle(.leftGUI) },
+                LItem(label: "ctrl", sub: "^", kind: .gray, weight: 1.15, fontSize: 14) { toggle(.leftCtrl) },
+                LItem(label: "opt", sub: "⌥", kind: .gray, weight: 1.15, fontSize: 14) { toggle(.leftAlt) },
+                LItem(label: "cmd", sub: "⌘", kind: .gray, weight: 1.7, fontSize: 14) { toggle(.leftGUI) },
                 LItem(label: "", weight: 4) { tap(.space) },
-                LItem(label: "cmd", sub: "⌘", kind: .gray, weight: 1.7, fontSize: 17) { toggle(.rightGUI) },
-                LItem(label: "opt", sub: "⌥", kind: .gray, weight: 1.15, fontSize: 17) { toggle(.rightAlt) },
+                LItem(label: "cmd", sub: "⌘", kind: .gray, weight: 1.7, fontSize: 14) { toggle(.rightGUI) },
+                LItem(label: "opt", sub: "⌥", kind: .gray, weight: 1.15, fontSize: 14) { toggle(.rightAlt) },
                 LItem(label: "↑", weight: 1) { tap(.upArrow) },
-                LItem(label: "ctrl", sub: "^", kind: .gray, weight: 1.15, fontSize: 17) { toggle(.rightCtrl) }
+                LItem(label: "ctrl", sub: "^", kind: .gray, weight: 1.15, fontSize: 14) { toggle(.rightCtrl) }
             ]
         }
         return [
-            LItem(label: "Fn", kind: .gray, weight: 1, fontSize: 17) { Haptics.tap() },
+            LItem(label: "Fn", kind: .gray, weight: 1, fontSize: 14) { Haptics.tap() },
             LItem(label: "≡", kind: .gray, weight: 1) { showMore = true },
-            LItem(label: "Ctrl", kind: .gray, weight: 1.15, fontSize: 17) { toggle(.leftCtrl) },
-            LItem(label: "Win", kind: .gray, weight: 1.15, fontSize: 17) { toggle(.leftGUI) },
-            LItem(label: "Alt", kind: .gray, weight: 1.7, fontSize: 17) { toggle(.leftAlt) },
+            LItem(label: "Ctrl", kind: .gray, weight: 1.15, fontSize: 14) { toggle(.leftCtrl) },
+            LItem(label: "Win", kind: .gray, weight: 1.15, fontSize: 14) { toggle(.leftGUI) },
+            LItem(label: "Alt", kind: .gray, weight: 1.7, fontSize: 14) { toggle(.leftAlt) },
             LItem(label: "", weight: 4) { tap(.space) },
-            LItem(label: "Alt", kind: .gray, weight: 1.7, fontSize: 17) { toggle(.rightAlt) },
-            LItem(label: "Win", kind: .gray, weight: 1.15, fontSize: 17) { toggle(.rightGUI) },
+            LItem(label: "Alt", kind: .gray, weight: 1.7, fontSize: 14) { toggle(.rightAlt) },
+            LItem(label: "Win", kind: .gray, weight: 1.15, fontSize: 14) { toggle(.rightGUI) },
             LItem(label: "↑", weight: 1) { tap(.upArrow) },
-            LItem(label: "Ctrl", kind: .gray, weight: 1.15, fontSize: 17) { toggle(.rightCtrl) }
+            LItem(label: "Ctrl", kind: .gray, weight: 1.15, fontSize: 14) { toggle(.rightCtrl) }
         ]
     }
 
@@ -377,9 +377,9 @@ private struct LKey: View {
     var body: some View {
         Button(action: item.action) {
             ZStack {
-                RoundedRectangle(cornerRadius: 13)
+                RoundedRectangle(cornerRadius: 10)
                     .fill(fill)
-                    .overlay(RoundedRectangle(cornerRadius: 13).stroke(ABTheme.keyStroke, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(ABTheme.keyStroke, lineWidth: 1))
                     .shadow(color: Color.black.opacity(0.06), radius: 1, y: 1)
                 if let top = item.top {
                     VStack(spacing: 2) {

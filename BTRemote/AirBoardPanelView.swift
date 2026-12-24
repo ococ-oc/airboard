@@ -133,7 +133,7 @@ struct AirBoardPanelView: View {
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundColor(ABPortrait.green)
                 Text(bluetoothLabel)
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.system(size: 20, weight: .medium))
                     .foregroundColor(ABPortrait.ink)
                     .lineLimit(1)
             }
@@ -142,15 +142,15 @@ struct AirBoardPanelView: View {
                 Button {
                     showSystemKeyboard = true
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         Image(systemName: "keyboard")
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: 15, weight: .medium))
                         Text("系统键盘")
                             .font(.system(size: 15, weight: .medium))
                     }
                     .foregroundColor(ABPortrait.ink)
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 15)
                     .background(ABPortrait.bg)
                     .overlay(
                         Capsule().stroke(ABPortrait.border, lineWidth: 1.5)
@@ -225,7 +225,7 @@ private struct ABKey: View {
     let label: String
     var sub: String? = nil
     var kind: ABKeyKind = .white
-    var fontSize: CGFloat = 21
+    var fontSize: CGFloat = 17
     var repeats: Bool = false
     var onPress: () -> Void
 
@@ -425,7 +425,7 @@ struct ABKeyboardPanel: View {
 
     private func k(_ label: String,
                    _ width: CGFloat,
-                   _ fontSize: CGFloat = 21,
+                   _ fontSize: CGFloat = 17,
                    kind: ABKey.ABKeyKind = .white,
                    sub: String? = nil,
                    repeats: Bool = false,
@@ -437,23 +437,23 @@ struct ABKeyboardPanel: View {
     private var functionRow: some View {
         let u = rowUnit([1.42, 1.42, 1.55, 1.55, 1.55, 1.42, 1.69])
         return HStack(spacing: gap) {
-            k("Esc", u * 1.42, 19) { tap(.escape) }
-            k("Tab", u * 1.42, 19) { tap(.tab) }
+            k("Esc", u * 1.42, 15) { tap(.escape) }
+            k("Tab", u * 1.42, 15) { tap(.tab) }
             modKey(isMac ? "⌃" : "Ctrl", mod: .leftCtrl, width: u * 1.55)
             modKey(isMac ? "⌥" : "Alt", mod: .leftAlt, width: u * 1.55)
             modKey(isMac ? "⌘" : "Win", mod: .leftGUI, width: u * 1.55)
-            k("Fn", u * 1.42, 19, kind: .gray) {
+            k("Fn", u * 1.42, 15, kind: .gray) {
                 store.layout = isMac ? .win : .mac
                 Haptics.tap()
             }
-            k("More", u * 1.69, 19, kind: .gray) { showMore = true }
+            k("More", u * 1.69, 15, kind: .gray) { showMore = true }
         }
     }
 
     private var qKeyRow: some View {
         HStack(spacing: gap) {
             ForEach(rows[0], id: \.self) { c in
-                k(c, keyW, 21, repeats: true) { sendLetter(c) }
+                k(c, keyW, 17, repeats: true) { sendLetter(c) }
             }
         }
     }
@@ -461,7 +461,7 @@ struct ABKeyboardPanel: View {
     private var aKeyRow: some View {
         HStack(spacing: gap) {
             ForEach(rows[1], id: \.self) { c in
-                k(c, keyW, 21, repeats: true) { sendLetter(c) }
+                k(c, keyW, 17, repeats: true) { sendLetter(c) }
             }
         }
         .frame(maxWidth: .infinity)
@@ -470,20 +470,20 @@ struct ABKeyboardPanel: View {
     private var zKeyRow: some View {
         let u = rowUnit([1.54, 1, 1, 1, 1, 1, 1, 1, 1.54])
         return HStack(spacing: gap) {
-            k(capsLock ? "⇪" : "Shift", u * 1.54, 19, kind: shiftActive ? .green : .gray) {
+            k(capsLock ? "⇪" : "Shift", u * 1.54, 16, kind: shiftActive ? .green : .gray) {
                 toggleShift()
             }
             ForEach(rows[2], id: \.self) { c in
-                k(c, u, 21, repeats: true) { sendLetter(c) }
+                k(c, u, 17, repeats: true) { sendLetter(c) }
             }
-            k("⌫", u * 1.54, 20, repeats: true) { tap(.backspace) }
+            k("⌫", u * 1.54, 16, repeats: true) { tap(.backspace) }
         }
     }
 
     private var numberKeyRow: some View {
         HStack(spacing: gap) {
             ForEach(numberRow, id: \.0) { pair in
-                k(pair.0, keyW, 17, sub: pair.1) {
+                k(pair.0, keyW, 14, sub: pair.1) {
                     sendChar(shiftActive ? pair.1 : pair.0)
                     releaseShift()
                 }
@@ -495,7 +495,7 @@ struct ABKeyboardPanel: View {
         let w = (contentW - gap * 7) / 8
         return HStack(spacing: gap) {
             ForEach(symbolRow, id: \.0) { pair in
-                k(pair.0, w, 17, sub: pair.1) {
+                k(pair.0, w, 14, sub: pair.1) {
                     sendChar(shiftActive ? pair.1 : pair.0)
                     releaseShift()
                 }
@@ -507,37 +507,37 @@ struct ABKeyboardPanel: View {
         let u = rowUnit([1, 1, 1, 1.54, 1, 1, 1])
         return HStack(spacing: gap) {
             ForEach(punctRow, id: \.0) { pair in
-                k(pair.0, u, 17, sub: pair.1) {
+                k(pair.0, u, 14, sub: pair.1) {
                     sendChar(shiftActive ? pair.1 : pair.0)
                     releaseShift()
                 }
             }
-            k("⌫", u * 1.54, 20, repeats: true) { tap(.backspace) }
-            k("←", u, 20, repeats: true) { tap(.leftArrow) }
-            k("↓", u, 20, repeats: true) { tap(.downArrow) }
-            k("→", u, 20, repeats: true) { tap(.rightArrow) }
+            k("⌫", u * 1.54, 16, repeats: true) { tap(.backspace) }
+            k("←", u, 16, repeats: true) { tap(.leftArrow) }
+            k("↓", u, 16, repeats: true) { tap(.downArrow) }
+            k("→", u, 16, repeats: true) { tap(.rightArrow) }
         }
     }
 
     private var bottomKeyRow: some View {
         let u = rowUnit([1.74, 1.12, 4.88, 1.12, 1.94])
         return HStack(spacing: gap) {
-            k(symbols ? "ABC" : "123", u * 1.74, 19, kind: .gray) {
+            k(symbols ? "ABC" : "123", u * 1.74, 15, kind: .gray) {
                 symbols.toggle()
                 Haptics.tap()
             }
             if symbols {
-                k("↑", u * 1.12, 20, repeats: true) { tap(.upArrow) }
+                k("↑", u * 1.12, 16, repeats: true) { tap(.upArrow) }
             } else {
-                k(",", u * 1.12, 21) { sendChar(",") }
+                k(",", u * 1.12, 17) { sendChar(",") }
             }
-            k("Space", u * 4.88, 19, repeats: true) { tap(.space) }
+            k("Space", u * 4.88, 17, repeats: true) { tap(.space) }
             if symbols {
-                k("⇧", u * 1.12, 20, kind: shiftActive ? .green : .gray) { toggleShift() }
+                k("⇧", u * 1.12, 16, kind: shiftActive ? .green : .gray) { toggleShift() }
             } else {
-                k(".", u * 1.12, 21) { sendChar(".") }
+                k(".", u * 1.12, 17) { sendChar(".") }
             }
-            k("Return", u * 1.94, 19, kind: .green) { tap(.return) }
+            k("Return", u * 1.94, 15, kind: .green) { tap(.return) }
         }
     }
 
@@ -567,7 +567,7 @@ struct ABKeyboardPanel: View {
 
     private func modKey(_ title: String, mod: KeyboardModifiers, width: CGFloat) -> some View {
         let active = sticky.contains(mod)
-        return k(title, width, 19, kind: active ? .green : .gray) {
+        return k(title, width, 15, kind: active ? .green : .gray) {
             if sticky.contains(mod) {
                 sticky.remove(mod)
             } else {
