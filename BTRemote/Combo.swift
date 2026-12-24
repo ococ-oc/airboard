@@ -3,8 +3,11 @@ import Combine
 import Foundation
 
 enum ReportID: UInt8 {
-    case mouse = 1
-    case keyboard = 2
+    // Keyboard must come before mouse in both the IDs and the report map:
+    // iPadOS fails to map the Space key (and Caps Lock) when a combined HID
+    // descriptor lists the mouse report ahead of the keyboard report.
+    case keyboard = 1
+    case mouse = 2
     case keyboardLEDs = 3
     case battery = 4
     case systemControl = 5
@@ -27,10 +30,10 @@ final class Combo: ObservableObject, HIDProfile {
         hidInformation: Data([0x11, 0x01, 0x00, 0x01]),
         reportMap: reportMap,
         reports: [
+            HIDReport(ReportID.keyboard.rawValue, .input),
+            HIDReport(ReportID.mouse.rawValue, .input),
             HIDReport(ReportID.systemControl.rawValue, .input),
             HIDReport(ReportID.consumerControl.rawValue, .input),
-            HIDReport(ReportID.mouse.rawValue, .input),
-            HIDReport(ReportID.keyboard.rawValue, .input),
             HIDReport(ReportID.keyboardLEDs.rawValue, .output)
         ],
         seedReports: [
@@ -86,11 +89,45 @@ final class Combo: ObservableObject, HIDProfile {
 }
 
 private let reportMap = Data([
-    // mouse: report ID 1 (52 bytes)
+    // keyboard input + LED output: report IDs 1 and 3 (61 bytes)
+    // Placed before the mouse collection so iPadOS maps Space / Caps Lock correctly.
+    0x05, 0x01, // Usage Page (Generic Desktop)
+    0x09, 0x06, // Usage (Keyboard)
+    0xA1, 0x01, // Collection (Application)
+    0x85, 0x01, //   Report ID (1)
+    0x05, 0x07, //   Usage Page (Keyboard/Keypad)
+    0x19, 0xE0, //   Usage Min (LeftControl)
+    0x29, 0xE7, //   Usage Max (RightGUI)
+    0x75, 0x01, //   Report Size (1)
+    0x95, 0x08, //   Report Count (8)
+    0x15, 0x00, //   Logical Min (0)
+    0x25, 0x01, //   Logical Max (1)
+    0x81, 0x02, //   Input (Data,Var,Abs): 8 modifier bits
+    0x95, 0x01, //   Report Count (1)
+    0x75, 0x08, //   Report Size (8)
+    0x81, 0x03, //   Input (Const,Var,Abs): reserved byte
+    0x19, 0x00, //   Usage Min (0)
+    0x29, 0xDD, //   Usage Max (221)
+    0x95, 0x06, //   Report Count (6)
+    0x25, 0xDD, //   Logical Max (221)
+    0x81, 0x00, //   Input (Data,Array,Abs): 6 keys
+    0x85, 0x03, //   Report ID (3)
+    0x05, 0x08, //   Usage Page (LEDs)
+    0x19, 0x01, //   Usage Min (NumLock)
+    0x29, 0x05, //   Usage Max (Kana)
+    0x95, 0x05, //   Report Count (5)
+    0x75, 0x01, //   Report Size (1)
+    0x25, 0x01, //   Logical Max (1)
+    0x91, 0x02, //   Output (Data,Var,Abs): 5 LED bits
+    0x95, 0x03, //   Report Count (3)
+    0x91, 0x03, //   Output (Const,Var,Abs): LED padding
+    0xC0, // End Collection
+
+    // mouse: report ID 2 (52 bytes)
     0x05, 0x01, // Usage Page (Generic Desktop)
     0x09, 0x02, // Usage (Mouse)
     0xA1, 0x01, // Collection (Application)
-    0x85, 0x01, //   Report ID (1)
+    0x85, 0x02, //   Report ID (2)
     0x09, 0x01, //   Usage (Pointer)
     0xA1, 0x00, //   Collection (Physical)
     0x05, 0x09, //     Usage Page (Button)
@@ -113,39 +150,6 @@ private let reportMap = Data([
     0x25, 0x7F, //     Logical Max (127)
     0x81, 0x06, //     Input (Data,Var,Rel)
     0xC0, //   End Collection
-    0xC0, // End Collection
-
-    // keyboard input + LED output: report IDs 2 and 3 (61 bytes)
-    0x05, 0x01, // Usage Page (Generic Desktop)
-    0x09, 0x06, // Usage (Keyboard)
-    0xA1, 0x01, // Collection (Application)
-    0x85, 0x02, //   Report ID (2)
-    0x05, 0x07, //   Usage Page (Keyboard/Keypad)
-    0x19, 0xE0, //   Usage Min (LeftControl)
-    0x29, 0xE7, //   Usage Max (RightGUI)
-    0x75, 0x01, //   Report Size (1)
-    0x95, 0x08, //   Report Count (8)
-    0x15, 0x00, //   Logical Min (0)
-    0x25, 0x01, //   Logical Max (1)
-    0x81, 0x02, //   Input (Data,Var,Abs): 8 modifier bits
-    0x95, 0x01, //   Report Count (1)
-    0x75, 0x08, //   Report Size (8)
-    0x81, 0x01, //   Input (Const,Array,Abs): reserved byte
-    0x19, 0x00, //   Usage Min (0)
-    0x29, 0xDD, //   Usage Max (221)
-    0x95, 0x06, //   Report Count (6)
-    0x25, 0xDD, //   Logical Max (221)
-    0x81, 0x00, //   Input (Data,Array,Abs): 6 keys
-    0x85, 0x03, //   Report ID (3)
-    0x05, 0x08, //   Usage Page (LEDs)
-    0x19, 0x01, //   Usage Min (NumLock)
-    0x29, 0x05, //   Usage Max (Kana)
-    0x95, 0x05, //   Report Count (5)
-    0x75, 0x01, //   Report Size (1)
-    0x25, 0x01, //   Logical Max (1)
-    0x91, 0x02, //   Output (Data,Var,Abs): 5 LED bits
-    0x95, 0x03, //   Report Count (3)
-    0x91, 0x03, //   Output (Const,Var,Abs): LED padding
     0xC0, // End Collection
 
     // battery: report ID 4 (23 bytes)
